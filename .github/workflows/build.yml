@@ -1,0 +1,88 @@
+name: Build and publish desktop releases
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:engine
+      - run: npm test
+      - run: npm run build
+  package:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            target: mac
+            platform: darwin
+            arch: arm64
+          - os: macos-14
+            target: mac
+            platform: darwin
+            arch: x64
+          - os: windows-latest
+            target: win
+            platform: win32
+            arch: x64
+          - os: ubuntu-24.04
+            target: linux
+            platform: linux
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:engine -- ${{ matrix.platform }} ${{ matrix.arch }}
+      - run: npm run dist:${{ matrix.target }} -- --${{ matrix.arch }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JUST-SERVER-IT-${{ matrix.target }}-${{ matrix.arch }}
+          path: |
+            release/*.exe
+            release/*.zip
+            release/*.AppImage
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: JUST-SERVER-IT-*
+          path: release-assets
+          merge-multiple: true
+      - run: node scripts/sign-release.mjs release-assets
+        env:
+          JSI_RELEASE_SIGNING_KEY: ${{ secrets.JSI_RELEASE_SIGNING_KEY }}
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(node -p 'require("./package.json").version')"
+          gh release create "$TAG" release-assets/* scripts/install-user.command scripts/install-user-linux.sh --title "JUST SERVER IT $TAG" --notes-file docs/RELEASE_NOTES.md --verify-tag
