@@ -27,7 +27,7 @@ The requested seven passes were implemented as seven distinct feature additions 
 - Live Google, Dropbox, OneDrive, Azure, B2, Swift, R2, Wasabi or SMB accounts; real AWS S3 rather than an S3-compatible fixture.
 - OAuth provider consent/browser callback against a real account. Refresh persistence was tested with synthetic token values and actual rclone encrypted config operations.
 - OS drive mounting, FUSE drivers, filesystem overlays, offline writes and interrupted mount recovery.
-- Windows or Debian runtime operation, signed installers, notarization, Intel Mac package.
+- Windows or Debian runtime operation, platform-signed installers, notarization, Intel Mac runtime behavior. Packaging for each platform was subsequently verified by native CI (below).
 - Independent accessibility audit, very large directory performance, hostile-network soak testing, long transfers or cloud concurrency races.
 - Native smart-sync parity, Cryptomator, sharing/version-history/locking, interactive SSH terminal, remote-to-remote transfers, destructive synchronization or persisted transfer queue.
 
@@ -42,3 +42,7 @@ Additional policy tests verify scheduling/catch-up slots, strict version orderin
 After this addition, `npm test` covers **24 tests**, and browser/desktop regressions were rerun. A streaming-download regression verifies signed size/hash enforcement, rejection of corrupt bytes, temporary-file cleanup and preservation of a previously valid download. The actual signing script also has an integration regression for all three platform artifacts and Linux AppImage architecture-name normalization.
 
 Native CI run `43366566234` passed tests and produced Windows x64, Mac arm64, Mac x64 and Linux x64 artifacts. Its publish guard correctly rejected an unexpected `x86_64` AppImage filename. The signing script was corrected to normalize that builder-specific spelling to the update protocol's `x64`, without weakening signature verification or replacing the already-built binaries. A first run using the retired `macos-14` runner was cancelled before execution; the successful package jobs used `macos-latest`.
+
+The downloaded **CI-built Mac arm64 v0.1.1 ZIP** was extracted to an isolated scratch directory and its actual packaged executable passed all seven desktop smoke checks: bundled engine startup, connection form/listing, actual upload, actual download, folder creation, OS-encrypted saved-account restart/reconnect, filtering/themes and no renderer exceptions. Scratch app and test data were removed afterward. Both Mac ZIP inventories contain their architecture-specific rclone, its license and manifest.
+
+The four downloaded CI artifacts were signed using the OS-protected recovery key, and the resulting manifest was independently verified using the exact pinned public key shipped with the app. This authenticates release payloads; it is not Apple Developer ID or Windows Authenticode signing.
