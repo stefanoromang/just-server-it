@@ -73,4 +73,48 @@ test('pass 3: symlinks cannot escape a connected local root', () => fixture(asyn
   await assert.rejects(withinRoot(remote, 'escape'), /leaves the connected folder/);
   await assert.rejects(withinRoot(remote, '../private.txt'), /relative remote path/);
 }));
+test('rename and delete work on local and connected folders without clobbering files or following links', () => fixture(async ({ dir, engine, local, remote, account }) => {
+  for (const location of [{ side: 'local', path: local }, { side: 'remote', path: '', accountId: account.id }]) {
+    const root = location.side === 'local' ? local : remote;
+    await fs.writeFile(path.join(root, 'original.txt'), 'KEEP');
+    await fs.writeFile(path.join(root, 'occupied.txt'), 'OTHER');
+    await assert.rejects(engine.changeFile('rename', location, 'original.txt', 'occupied.txt', [account]), /already exists/);
+    await assert.rejects(engine.changeFile('rename', location, 'original.txt', 'OCCUPIED.txt', [account]), /already exists/);
+    await assert.rejects(engine.changeFile('rename', location, 'original.txt', '../escape.txt', [account]), /file name/);
+    await assert.rejects(engine.changeFile('delete', location, '..', null, [account]), /current folder/);
+    await assert.rejects(engine.changeFile('delete', location, '../private.txt', null, [account]), /current folder/);
+    await engine.changeFile('rename', location, 'original.txt', 'renamed.txt', [account]);
+    assert.equal(await fs.readFile(path.join(root, 'renamed.txt'), 'utf8'), 'KEEP');
+    assert.equal(await fs.readFile(path.join(root, 'occupied.txt'), 'utf8'), 'OTHER');
+    await engine.changeFile('delete', location, 'renamed.txt', null, [account]);
+    await assert.rejects(fs.lstat(path.join(root, 'renamed.txt')), { code: 'ENOENT' });
+    await assert.rejects(engine.changeFile('delete', location, 'renamed.txt', null, [account]), /no longer exists/);
+    await fs.mkdir(path.join(root, 'Folder', 'Nested'), { recursive: true });
+    await fs.writeFile(path.join(root, 'Folder', 'Nested', 'inside.txt'), 'INSIDE');
+    await engine.changeFile('rename', location, 'Folder', 'Renamed folder', [account]);
+    assert.equal(await fs.readFile(path.join(root, 'Renamed folder', 'Nested', 'inside.txt'), 'utf8'), 'INSIDE');
+    await engine.changeFile('delete', location, 'Renamed folder', null, [account]);
+    await assert.rejects(fs.lstat(path.join(root, 'Renamed folder')), { code: 'ENOENT' });
+    if (process.platform !== 'win32') {
+      const outside = path.join(dir, 'outside.txt');
+      await fs.writeFile(outside, 'PRIVATE');
+      await fs.symlink(outside, path.join(root, 'link'));
+      await engine.changeFile('rename', location, 'link', 'renamed-link', [account]);
+      assert.ok((await fs.lstat(path.join(root, 'renamed-link'))).isSymbolicLink());
+      await engine.changeFile('delete', location, 'renamed-link', null, [account]);
+      assert.equal(await fs.readFile(outside, 'utf8'), 'PRIVATE');
+      await fs.symlink(path.join(dir, 'missing'), path.join(root, 'broken-link'));
+      await engine.changeFile('delete', location, 'broken-link', null, [account]);
+      for (const name of ['unusual:name?.txt', 'line\nbreak.txt', 'back\\slash.txt', '.hidden']) {
+        await fs.writeFile(path.join(root, name), 'UNUSUAL');
+        await engine.changeFile('rename', location, name, 'portable.txt', [account]);
+        await engine.changeFile('delete', location, 'portable.txt', null, [account]);
+        await fs.writeFile(path.join(root, name), 'UNUSUAL');
+        await engine.changeFile('delete', location, name, null, [account]);
+      }
+    }
+  }
+  await fs.symlink(dir, path.join(remote, 'escape-parent'), process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(engine.changeFile('delete', { side: 'remote', path: 'escape-parent', accountId: account.id }, 'outside.txt', null, [account]), /leaves the connected folder/);
+}));
 module.exports = { fixture, waitQueue };

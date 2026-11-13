@@ -52,6 +52,8 @@ The engine installer downloads pinned rclone 1.73.0 from its official distributi
 4. Choose your local folder on the right. Drag files across or select checkboxes and use the center arrows. Transfers **copy**, never remove the source.
 5. Saved accounts appear in the sidebar and a startup chooser. You can use a saved account or create a different one.
 
+Use the **… actions button on any file or folder** in either pane (list or grid view) to **Rename** or **Delete** it. Rename rejects existing destination names. Delete requires confirmation and permanently removes the item, including a folder’s contents; it does not use the Trash. Changing a local symbolic link changes only the link, not its target. Finish transfers and unmount drives before renaming or deleting. Remote operations require write/delete permissions from the storage provider.
+
 You can also filter, sort, compare folder names/types/sizes, switch grid/list views, create folders, inspect file details, show hidden files, reveal local files, change theme, pause the waiting queue, cancel/retry transfers, and import `.duck` / `.cyberduckprofile` XML settings.
 
 ### Protocols
@@ -92,6 +94,7 @@ This is not Mountain Duck's native Apple File Provider/Windows Cloud Files integ
 ### Transfer safety and current limits
 
 - Existing top-level destination names are rejected; `--ignore-existing` also prevents existing files being replaced during copying. rclone performs its normal integrity checks when a backend provides them. There is no cross-provider transactional or atomic no-clobber guarantee if another application writes the same destination concurrently.
+- Renames also check for name conflicts (case-insensitively), but are not transactional against concurrent changes by other apps. Cloud renames may copy then delete; interrupted folder operations can be partial. Refresh before retrying after an error. Case-only renames require an intermediate name.
 - Folder copies recurse and include empty folders when the backend supports them. Symlinks are skipped. Filename validation intentionally uses portable names; unusual Unix-only filenames may be rejected.
 - Queue pause stops **waiting** jobs, not the current job. Cancel may leave backend-specific partial uploads. Retry starts a new transfer attempt; byte-offset resume is not promised.
 - The queue and activity history are in memory and do not resume after quitting. The app warns before closing active work.

@@ -104,6 +104,36 @@ class Engine {
     if (!account || account.provider === 'local') await fs.mkdir(target);
     else await this.run(['mkdir', target], account);
   }
+  async changeFile(operation, location, name, newName, accounts) {
+    if (typeof name !== 'string' || !name || name.length > 4096 || name.includes('\0') || name === '.' || name === '..' || name.includes('/') || (process.platform === 'win32' && name.includes('\\'))) throw new Error('Choose a file inside the current folder.');
+    if (!['rename', 'delete'].includes(operation)) throw new Error('Invalid file operation.');
+    if (operation === 'rename') filename(newName);
+    const { target, account } = await this.resolve(location, accounts);
+    const local = !account || account.provider === 'local';
+    const source = local ? path.join(target, name) : `${target.replace(/\/$/, '')}/${name}`;
+    const siblings = local ? await fs.readdir(target) : await this.list(location, accounts);
+    if (!siblings.some(f => (local ? f : f.name) === name)) throw new Error('This item no longer exists. Refresh the folder.');
+    // Resolve the parent, not the entry: changing a symlink must never change its target.
+    const entry = local ? await fs.lstat(source) : siblings.find(f => f.name === name);
+    if (operation === 'delete') {
+      const directory = local ? entry.isDirectory() : entry.isDirectory;
+      if (local) await fs.rm(source, { recursive: directory });
+      else await this.run([directory ? 'purge' : 'deletefile', source], account);
+      return true;
+    }
+    if (name === newName) return true;
+    if (siblings.some(f => (local ? f : f.name).toLowerCase() === newName.toLowerCase())) throw new Error('An item with this name already exists. Nothing has been overwritten.');
+    const destination = local ? path.join(target, newName) : `${target.replace(/\/$/, '')}/${newName}`;
+    if (local) {
+      const existing = await fs.lstat(destination).catch(error => { if (error.code !== 'ENOENT') throw error; return null; });
+      if (existing) throw new Error('An item with this name already exists. Nothing has been overwritten.');
+      // shortcut: no cross-process atomic no-clobber rename for folders; revisit with native filesystem support.
+      await fs.rename(source, destination);
+    } else {
+      await this.run(['moveto', source, destination, '--immutable', '--ignore-existing'], account);
+    }
+    return true;
+  }
   stop() { for (const child of this.children) child.kill('SIGTERM'); }
 }
 module.exports = { Engine };

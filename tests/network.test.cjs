@@ -28,7 +28,7 @@ async function queueDone(queue) {
   });
   assert.ok(queue.jobs.every(j => j.state === 'completed'), JSON.stringify(queue.snapshot()));
 }
-for (const protocol of ['webdav', 'ftp', 'sftp', 's3']) test(`pass 5: real ${protocol.toUpperCase()} authentication, listing, upload and download`, { timeout: 60000 }, async () => {
+for (const protocol of ['webdav', 'ftp', 'sftp', 's3']) test(`pass 5: real ${protocol.toUpperCase()} authentication, transfers, rename and delete`, { timeout: 90000 }, async () => {
   const directory = await fs.mkdtemp(path.join(tempRoot, `jsi-${protocol}-`));
   const remote = path.join(directory, 'remote'), local = path.join(directory, 'local');
   await fs.mkdir(remote); await fs.mkdir(local);
@@ -61,6 +61,20 @@ for (const protocol of ['webdav', 'ftp', 'sftp', 's3']) test(`pass 5: real ${pro
     await queue.add({ source: remoteLocation, destination: localLocation, files: [listing.find(file => file.name === 'remote.txt')] });
     await queueDone(queue);
     assert.equal(await fs.readFile(path.join(local, 'remote.txt'), 'utf8'), `Hello from ${protocol}`);
+    await assert.rejects(engine.changeFile('rename', remoteLocation, 'remote.txt', 'local.txt', [account]), /already exists/);
+    await engine.changeFile('rename', remoteLocation, 'remote.txt', 'renamed.txt', [account]);
+    assert.equal(await fs.readFile(path.join(storage, 'renamed.txt'), 'utf8'), `Hello from ${protocol}`);
+    await assert.rejects(fs.lstat(path.join(storage, 'remote.txt')), { code: 'ENOENT' });
+    await engine.changeFile('delete', remoteLocation, 'renamed.txt', null, [account]);
+    await assert.rejects(fs.lstat(path.join(storage, 'renamed.txt')), { code: 'ENOENT' });
+    await fs.mkdir(path.join(local, 'Folder', 'Nested'), { recursive: true });
+    await fs.writeFile(path.join(local, 'Folder', 'Nested', 'inside.txt'), 'INSIDE');
+    await queue.add({ source: localLocation, destination: remoteLocation, files: [{ name: 'Folder', isDirectory: true }] });
+    await queueDone(queue);
+    await engine.changeFile('rename', remoteLocation, 'Folder', 'Renamed folder', [account]);
+    assert.equal(await fs.readFile(path.join(storage, 'Renamed folder', 'Nested', 'inside.txt'), 'utf8'), 'INSIDE');
+    await engine.changeFile('delete', remoteLocation, 'Renamed folder', null, [account]);
+    assert.ok(!(await engine.list(remoteLocation, [account])).some(f => f.name === 'Renamed folder'));
     if (protocol === 'sftp') {
       await fs.writeFile(path.join(directory, 'known_hosts'), '');
       await assert.rejects(engine.list(remoteLocation, [account]), /knownhosts|host key|known.host/i);

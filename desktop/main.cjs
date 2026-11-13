@@ -15,7 +15,7 @@ const { text, validateAccount, publicAccount, localPath, remotePath } = require(
 
 if (process.env.JSI_TEST_DATA) app.setPath('userData', process.env.JSI_TEST_DATA);
 app.setName('JUST SERVER IT');
-let window, vault, engine, queue, updater, accounts = [], vaultError = null;
+let window, vault, engine, queue, updater, accounts = [], vaultError = null, changingFile = false, pendingTransfers = 0;
 const exec = promisify(execFile);
 const pendingHosts = new Map();
 const mounts = new Map();
@@ -83,8 +83,23 @@ async function route(method, payload) {
       return importProfile(await fs.readFile(file, 'utf8'));
     }
     case 'mkdir': return engine.mkdir(payload.location, payload.name, accounts);
-    case 'transfer': return queue.add(payload);
-    case 'transferControl': return queue.control(text(payload.action, 'action', 20), payload.id);
+    case 'rename':
+    case 'delete': {
+      if (changingFile || pendingTransfers || queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) throw new Error('Finish transfers and unmount drives before renaming or deleting items.');
+      changingFile = true;
+      try { return await engine.changeFile(method, payload?.location, payload?.name, payload?.newName, accounts); }
+      finally { changingFile = false; }
+    }
+    case 'transfer': {
+      if (changingFile) throw new Error('Wait for the file change to finish before starting a transfer.');
+      pendingTransfers++;
+      try { return await queue.add(payload); }
+      finally { pendingTransfers--; }
+    }
+    case 'transferControl': {
+      if (changingFile) throw new Error('Wait for the file change to finish before changing transfers.');
+      return queue.control(text(payload.action, 'action', 20), payload.id);
+    }
     case 'reveal': {
       const target = localPath(payload);
       shell.showItemInFolder(target);
@@ -127,6 +142,7 @@ async function route(method, payload) {
       return match[0];
     }
     case 'mount': {
+      if (changingFile) throw new Error('Wait for the file change to finish before mounting a drive.');
       const account = activeAccount(payload.accountId);
       if (account.provider === 'local') throw new Error('Local folders are already available in your file manager.');
       if (mounts.has(account.id)) throw new Error('This connection is already mounted.');
@@ -171,7 +187,7 @@ app.whenReady().then(async () => {
   try { accounts = await vault.load(); } catch (error) { vaultError = error.message; }
   engine = new Engine(binary, dataDirectory());
   queue = new Transfers(engine, () => accounts, data => { if (window && !window.isDestroyed()) window.webContents.send('transfers', data); });
-  updater = new Updater(app, () => !queue.jobs.some(j => ['running', 'queued'].includes(j.state)) && !mounts.size, data => { if (window && !window.isDestroyed()) window.webContents.send('updates', data); });
+  updater = new Updater(app, () => !changingFile && !queue.jobs.some(j => ['running', 'queued'].includes(j.state)) && !mounts.size, data => { if (window && !window.isDestroyed()) window.webContents.send('updates', data); });
   if (!testMode) await updater.load();
   ipcMain.handle('server-it', async (event, method, payload) => {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('Untrusted app window.');
@@ -189,8 +205,8 @@ app.whenReady().then(async () => {
   window.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));
   await window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   window.on('close', event => {
-    if (queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) {
-      const choice = dialog.showMessageBoxSync(window, { type: 'warning', title: 'Work is still in progress', message: 'Transfers or mounted drives are still active.', detail: 'Keep the app open to finish transfers and unmount drives safely. Closing may interrupt uploads or pending writes.', buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 });
+    if (changingFile || queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) {
+      const choice = dialog.showMessageBoxSync(window, { type: 'warning', title: 'Work is still in progress', message: 'File changes, transfers or mounted drives are still active.', detail: 'Keep the app open to finish work and unmount drives safely. Closing may interrupt file changes, uploads or pending writes.', buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 });
       if (choice === 0) event.preventDefault();
     }
   });

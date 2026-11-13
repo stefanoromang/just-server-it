@@ -20,7 +20,27 @@ export const demoApi = {
       let data;
       if (method === 'bootstrap') data = { providers: demoProviders, accounts: structuredClone(accounts), home: '/Users/stefano', localPath: '/Users/stefano', platform: 'darwin', secureStorage: false, engine: 'Interactive preview', transfers: { jobs: structuredClone(jobs), paused }, mounts: [] };
       else if (method === 'connect') data = accounts.find(a => a.id === payload);
-      else if (method === 'list') data = structuredClone(folders.get(key(payload)) || [file('Project notes.md', 3200), file('Assets', 0, true), file('Reference.jpg', 1240000)]);
+      else if (method === 'list') {
+        if (!folders.has(key(payload))) folders.set(key(payload), [file('Project notes.md', 3200), file('Assets', 0, true), file('Reference.jpg', 1240000)]);
+        data = structuredClone(folders.get(key(payload)));
+      }
+      else if (method === 'rename' || method === 'delete') {
+        const entries = folders.get(key(payload.location)) || [], entry = entries.find(f => f.name === payload.name);
+        if (!entry) throw new Error('This item no longer exists. Refresh the folder.');
+        if (method === 'rename') {
+          const name = payload.newName;
+          if (typeof name !== 'string' || !name.trim() || name.length > 255 || /[\0\r\n<>:"/\\|?*]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name)) throw new Error('Use a file name without slashes or reserved characters.');
+          if (name !== entry.name && entries.some(f => f.name.toLowerCase() === name.toLowerCase())) throw new Error('An item with this name already exists. Nothing has been overwritten.');
+        }
+        const oldKey = key({ ...payload.location, path: `${payload.location.path || ''}/${entry.name}`.replace(/^\//, payload.location.side === 'remote' ? '' : '/') });
+        for (const [folderKey, contents] of [...folders]) if (folderKey === oldKey || folderKey.startsWith(`${oldKey}/`)) {
+          if (method === 'rename') folders.set(oldKey.slice(0, -entry.name.length) + payload.newName + folderKey.slice(oldKey.length), contents);
+          if (method === 'delete' || payload.newName !== entry.name) folders.delete(folderKey);
+        }
+        if (method === 'rename') entry.name = payload.newName;
+        else entries.splice(entries.indexOf(entry), 1);
+        data = true;
+      }
       else if (method === 'transfer') {
         const destination = key(payload.destination);
         if (!folders.has(destination)) folders.set(destination, []);
