@@ -1,10 +1,17 @@
-import { readdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { readdir, readFile, writeFile, stat, rename, access } from 'node:fs/promises';
 import { createHash, sign } from 'node:crypto';
 import path from 'node:path';
 const directory = process.argv[2] || 'release-assets';
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 if (!process.env.JSI_RELEASE_SIGNING_KEY) throw new Error('Release signing key is required; refusing an unsigned update.');
 const assets = [];
+// AppImage's builder expands x64 to x86_64; the update protocol uses one architecture spelling.
+for (const name of await readdir(directory)) {
+  if (!/^JUST-SERVER-IT-\d+\.\d+\.\d+-linux-x86_64\.AppImage$/.test(name)) continue;
+  const destination = path.join(directory, name.replace('-linux-x86_64.', '-linux-x64.'));
+  if (await access(destination).then(() => true, () => false)) throw new Error('Duplicate Linux release asset; refusing to overwrite it.');
+  await rename(path.join(directory, name), destination);
+}
 for (const name of (await readdir(directory)).sort()) {
   const match = name.match(/^JUST-SERVER-IT-(\d+\.\d+\.\d+)-(mac|win|linux)-(arm64|x64)\.(zip|exe|AppImage)$/);
   if (!match || match[1] !== version) continue;
