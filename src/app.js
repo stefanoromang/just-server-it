@@ -42,7 +42,7 @@ function render() {
     <section class="file-workspace" aria-label="Two-pane file browser">${renderPane('remote')}<div class="transfer-bridge"><span></span>${iconButton('download', 'Download selected remote files', 'arrow-right', !state.account || !state.selected.remote.size ? 'disabled' : '')}${iconButton('upload', 'Upload selected local files', 'arrow-left', !state.account || !state.selected.local.size ? 'disabled' : '')}<span></span></div>${renderPane('local')}</section>
     <div class="workspace-hint"><span>${icon('mouse-pointer-2', 14)} Drag files between panes, or select files and use the arrows.</span><span>${icon('shield-check', 14)} Originals stay safe. Transfers copy, never move.</span></div>
     <section id="transfer-panel" class="transfer-panel">${renderTransfers()}</section>
-    <footer class="footer"><span><span class="status-dot"></span>${demo ? 'Browser preview · no server connection' : state.engine ? 'All systems ready' : 'Engine setup required'}</span><span>${state.accounts.length} connection${state.accounts.length !== 1 ? 's' : ''}<span class="footer-separator">·</span>JUST SERVER IT <span class="version">v0.1.0</span></span></footer>
+    <footer class="footer"><span><span class="status-dot"></span>${demo ? 'Browser preview · no server connection' : state.engine ? 'All systems ready' : 'Engine setup required'}</span><span>${state.accounts.length} connection${state.accounts.length !== 1 ? 's' : ''}<span class="footer-separator">·</span>JUST SERVER IT <span class="version">v${escape(state.version)}</span></span></footer>
     </div>
   </main><div id="modal-root"></div>`;
   decorate();
