@@ -2,7 +2,7 @@
 
 **Created by Stefano Roman Guness.** A private desktop file workspace: remote storage on the left, local files on the right.
 
-This is a working **0.1.0 development release**, not a finished Cyberduck/Mountain Duck replacement. It has real filesystem and network transfers, not just a UI mockup. No service credentials were available for production-cloud testing.
+This is a working **0.1.x development release**, not a finished Cyberduck/Mountain Duck replacement. It has real filesystem and network transfers, not just a UI mockup. No service credentials were available for production-cloud testing.
 
 **Repository:** https://github.com/stefanoromang/just-server-it · **Downloads:** https://github.com/stefanoromang/just-server-it/releases
 

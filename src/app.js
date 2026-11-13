@@ -125,6 +125,7 @@ function renderDialog() {
   }
   $('#modal-root').innerHTML = `<div class="modal-backdrop">${html}</div>`;
   if (d.type === 'settings') $('.settings-content .about').insertAdjacentHTML('beforebegin', `<div class="setting"><div><strong>Automatic updates</strong><p>Monday & Thursday · user-level only · signed releases</p><p id="update-status" role="status">${escape(state.updates?.message || (demo ? 'Available in the desktop app.' : 'Ready to check.'))}</p><div class="update-actions">${button('check-updates', 'Check now', 'refresh-cw', 'secondary', demo ? 'disabled' : '')}${state.updates?.status === 'ready' ? button('install-update', 'Restart & update', 'download', 'primary') : ''}</div></div>${icon('shield-check', 24)}</div>`);
+  if (d.type === 'settings') $('.about small').firstChild.textContent = `Version ${state.version} · Built on Electron and rclone.`;
   document.querySelectorAll('.main,.sidebar').forEach(el => el.inert = true); decorate();
   queueMicrotask(() => $('#modal-root input:not([type="checkbox"]), #modal-root button')?.focus());
 }
