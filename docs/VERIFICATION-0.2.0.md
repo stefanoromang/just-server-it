@@ -18,7 +18,15 @@ Apple Silicon packaging and ad-hoc signature verification passed. Installed fina
 
 The package was built and its ad-hoc code signature verified. Initial packaged automation launches stalled waiting inside macOS `SecItemCopyMatching` / Keychain decryption (confirmed using a native stack sample); these were not counted as passing. The user approved Keychain access and a fresh isolated run was started. No Keychain entry was changed or deleted, no password was requested in chat and no encryption fallback was added.
 
-The transient build-path launch still waited for Keychain authorization. Stopped only owned isolated test processes, then installed and opened the stable user-level app. Its workspace was confirmed visible by the user. A final automation run targets the installed path. Old 0.1.0 package remains under `release/mac-arm64/`; the original JUST SERVER IT working tree and remote main branch are untouched.
+The transient build-path launch still waited for Keychain authorization. Stopped only owned isolated test processes, then installed and opened the stable user-level app. Its workspace was confirmed visible by the user. Isolated automation targeting the installed path also remained authorization-blocked; stopped that test without touching the user's normal app instance. **Packaged automated file-operation and 0.1.0 → 0.2.0 vault-compatibility tests are incomplete**, not passing. Source desktop encrypted persistence and the user's installed-startup confirmation remain separate observed facts.
+
+Old 0.1.0 package remains under `release/mac-arm64/`; the original JUST SERVER IT working tree and remote main branch are untouched. The installed app archive exactly matches the final 0.2.0 build and passes `codesign --verify --deep --strict`. Only user-level installation was performed; no administrator privileges or system drivers were installed. Closed owned automation and dev-server processes, removed inactive scratch directories, diagnostic samples, test screenshots and build logs. The user's normal installed app was left open.
+
+## Repository delivery
+
+- Pushed `feature/just-server-service-0.2.0` to https://github.com/stefanoromang/just-server-it.
+- Review: https://github.com/stefanoromang/just-server-it/pull/1 (not merged).
+- A macOS verification workflow is included; no hosted CI result was available at delivery, so local results are not presented as GitHub Actions success.
 
 ## Not certified
 
