@@ -1,39 +1,44 @@
-# Reference research
+# Reference research — 18 November 2026
 
-## Observed public product claims
+## Public references checked in the user's connected Chrome
 
-Reviewed during development:
+- https://cyberduck.io/ describes a server/cloud browser, saved bookmarks, transfers and integration with system credentials/editors. It lists FTP, SFTP, WebDAV, S3 and cloud providers. Its code is GPL; no competitor source or images were copied into this app.
+- https://mountainduck.io/ describes drive access in Finder/Explorer, status-bar activity, caching, background uploads, offline access, locking/version features and Cryptomator. Version 5 advertises native File Provider/Cloud Files integration without a device driver.
+- https://github.com/iterate-ch/profiles contains connection declarations for the companion apps, not protocol implementations. Its README links to https://docs.cyberduck.io/protocols/profiles/.
 
-- https://cyberduck.io/ — remote storage browser, bookmarks, transfer queue, cloud protocols, system keychain credentials, recursive transfers, synchronization preview, Cryptomator, sharing and external editors.
-- https://mountainduck.io/ — remote drives in Finder/File Explorer, VFS-like on-demand caching, offline files, background writes, activity, sharing and versioning. The public site describes version 5's native File Provider/Cloud Files mode.
-- https://github.com/iterate-ch/profiles — third-party connection profiles, not independent protocol implementations. A Cloudflare R2 profile was inspected from its raw XML; it declares S3, endpoint/region options and vendor-specific properties.
-- https://rclone.org/install/ and bundled `rclone --help` — cross-platform portable engine and platform mount-driver requirements.
-- rclone v1.73.0 `fs/config/crypt.go` and `fs/config/configfile/configfile.go` — encrypted config format and token refresh persistence.
+These are observed public product claims, not runtime tests of the competitors. Cyberduck and Mountain Duck were not found in `/Applications` or `~/Applications` during this task; neither executable was analyzed or run. A historical report in the older project was not treated as current evidence.
 
-These are documentation observations, not verification of all competitors' runtime behavior.
+## Fresh REA inspection
 
-## REA shipped-artifact inspection
+Downloaded a single public profile from:
 
-Target: the already-installed `/Applications/Cyberduck.app`.
+https://raw.githubusercontent.com/iterate-ch/profiles/master/Cloudflare%20R2%20Storage%20(S3).cyberduckprofile
 
-Tool sequence: `open_bundle_resources`, `inspect_plist`, `export_evidence_bundle`, `close_binary`. No competitor executable was run, modified or decompiled. Mountain Duck was not installed; its binary was not analyzed.
+Tool sequence: `open_binary` → `inspect_plist` → `export_evidence_bundle` → `close_binary`.
 
-Evidence ID:
+- Evidence: `ev_4a5ce93668578c89114e1f7f3cda5fd9f5511e51920f9c3c501794e99f382c17`
+- SHA-256: `f5906ed46642bdcc82eff0152b73c6afb2bb0e98d4586d5ff7363e2159b7637c`
+- Observed: `Protocol=s3`, `Vendor=s3-cloudflare-r2`, `Scheme=https`, blank `Default Hostname`, account-specific hostname placeholder, region declarations and vendor-specific properties.
+- Confidence: observed. Authority: shipped-artifact. Parser reported no limitations for the selected plist.
+- Boundary: metadata proves declarations only, not provider connectivity, executable behavior or the meaning of every vendor-specific property.
 
-`ev_6daad83438ce5664f0b3d3ba28d6e8404fa49b63cdeb9faf671de79478811951`
+The complete Evidence is in `rea-evidence.json`; its input scratch path is historical and was removed after analysis. The profile catalog is not bundled.
 
-Observed:
+## Implementation choices
 
-- Bundle ID `ch.sudo.cyberduck`.
-- Version `9.6.0`, build `46406`.
-- Document registrations for `.duck`, `.cyberduckprofile`, `.cyberducktransfer` and other formats.
-- URL handler declarations for FTP, FTPS, SFTP, WebDAV, S3 and others.
-- A declared Java runtime launcher and macOS native shell/resource integration.
+Reuse the same author's existing transfer/vault/UI foundation rather than rebuild secure storage and network operations. Copy only needed source, tests and project-local engine into a new folder. Give the new product a separate bundle/data/Keychain identity. Exclude the older product's GitHub updater and release credentials entirely.
 
-Confidence: observed resource metadata. Authority: shipped-artifact. Limitations: resource-only inspection has no executable digest binding and establishes no network/protocol runtime behavior. The complete inline Evidence is preserved in `../rea-evidence.json`.
+Use the official R2 vendor declaration to select the R2 form even when hostname is blank; require users to supply their endpoint. Ignore vendor-specific properties instead of pretending to emulate them. A dedicated regression test covers this metadata mapping.
 
-## Independent design decisions
+Keep a compact two-pane file workspace with existing system typography, visible keyboard focus, a skip-to-workspace link, restrained iconography, five themes and reduced-motion support. Do not add a marketing website or an unrelated server-hosting daemon.
 
-JUST SERVER IT uses an independent, compact two-pane interface rather than reproducing the competitors' UI or code. Electron provides cross-platform desktop access; rclone supplies transport implementations; a local encrypted vault protects saved accounts. Local file browsing and authenticated FTP, SFTP, WebDAV and S3-compatible transfers were separately exercised by tests.
+## Checklist
 
-No claim of complete feature parity, superior performance or best-in-market quality is established by this research.
+| Question | State | Boundary |
+|---|---|---|
+| What is Cyberduck's core public workflow? | Answered from website | No executable/runtime verification |
+| What differs in Mountain Duck? | Answered from website | Native mounting/sync remains unimplemented |
+| What does the profiles repository supply? | Answered from README and selected plist | One selected profile, not exhaustive catalog |
+| Was REA used for fresh artifact evidence? | Answered | Selected public profile metadata |
+| Does the new product have working file operations? | See VERIFICATION.md | Local/loopback tests, not production accounts |
+| Is it full feature parity? | No | Explicit exclusions in README |

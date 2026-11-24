@@ -12,7 +12,7 @@ function importProfile(xml) {
   let provider = ({ sftp: 'sftp', ftp: 'ftp', ftps: 'ftp', webdav: 'webdav', dav: 'webdav', davs: 'webdav', s3: 's3', b2: 'b2', azure: 'azureblob', azureblob: 'azureblob', swift: 'swift', onedrive: 'onedrive', googledrive: 'drive', drive: 'drive', dropbox: 'dropbox', smb: 'smb' })[protocol];
   if (!provider) throw new Error(`The profile protocol “${protocol}” is not supported yet.`);
   const host = text(data.Hostname || data['Default Hostname'] || '', 'profile hostname');
-  if (provider === 's3' && /r2\.cloudflarestorage\.com$/.test(host)) provider = 'r2';
+  if (provider === 's3' && (data.Vendor === 's3-cloudflare-r2' || /r2\.cloudflarestorage\.com$/.test(host))) provider = 'r2';
   const config = {};
   if (['sftp', 'ftp', 'smb'].includes(provider) && host) config.host = host;
   if (['s3', 'r2'].includes(provider) && host) config.endpoint = `https://${host}`;

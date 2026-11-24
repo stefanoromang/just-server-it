@@ -1,0 +1,36 @@
+export const fileTypes = { all: 'All types', folders: 'Folders', documents: 'Documents', images: 'Images', code: 'Code & text', archives: 'Archives' };
+export function fileType(file) {
+  if (file.isDirectory) return 'folders';
+  if (/\.(png|jpe?g|gif|webp|svg|heic|avif)$/i.test(file.name)) return 'images';
+  if (/\.(zip|tar|gz|7z|rar|bz2)$/i.test(file.name)) return 'archives';
+  if (/\.(pdf|docx?|xlsx?|pptx?|odt|ods)$/i.test(file.name)) return 'documents';
+  if (/\.(txt|md|csv|json|log|xml|ya?ml|ini|conf|js|mjs|cjs|ts|tsx|jsx|css|html|sh|py|sql)$/i.test(file.name)) return 'code';
+  return 'other';
+}
+export function filterFiles(files, { query = '', type = 'all', hidden = false, key = 'name', direction = 1 } = {}) {
+  return files.filter(file => (hidden || !file.name.startsWith('.')) && file.name.toLowerCase().includes(query.toLowerCase()) && (type === 'all' || fileType(file) === type)).sort((a, b) => {
+    const folders = Number(b.isDirectory) - Number(a.isDirectory);
+    const value = key === 'size' ? a.size - b.size : key === 'modified' ? (Date.parse(a.modified) || 0) - (Date.parse(b.modified) || 0) : a.name.localeCompare(b.name, undefined, { numeric: true });
+    return folders || direction * value || a.name.localeCompare(b.name);
+  });
+}
+export function selectionSummary(files, selected) {
+  const entries = files.filter(file => selected.has(file.name));
+  return { count: entries.length, folders: entries.filter(file => file.isDirectory).length, bytes: entries.reduce((sum, file) => sum + (!file.isDirectory && file.size > 0 ? file.size : 0), 0) };
+}
+export function visit(history, target) {
+  if (history.entries[history.index] === target) return history;
+  const entries = [...history.entries.slice(0, history.index + 1), target].slice(-50);
+  return { entries, index: entries.length - 1 };
+}
+export function readBookmarks(json) {
+  try {
+    const items = JSON.parse(json);
+    if (!Array.isArray(items)) return [];
+    return items.filter(item => item && typeof item.id === 'string' && item.id.length <= 100 && typeof item.name === 'string' && item.name.trim() && item.name.length <= 80 && ['local', 'remote'].includes(item.side) && typeof item.path === 'string' && item.path.length <= 4096 && !/[\0\r\n]/.test(item.path) && (item.side === 'local' || typeof item.accountId === 'string')).slice(0, 100);
+  } catch { return []; }
+}
+export function transferReview(files, destination) {
+  const names = new Set(destination.map(file => file.name.toLowerCase()));
+  return files.map(file => ({ ...file, conflict: names.has(file.name.toLowerCase()), unsupported: file.isSymlink === true }));
+}

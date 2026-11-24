@@ -54,6 +54,7 @@ for (const protocol of ['webdav', 'ftp', 'sftp', 's3']) test(`pass 5: real ${pro
     const remoteLocation = { side: 'remote', accountId: account.id, path: '' }, localLocation = { side: 'local', path: local };
     const listing = await engine.list(remoteLocation, [account]);
     assert.ok(listing.some(file => file.name === 'remote.txt'));
+    assert.equal((await engine.preview(remoteLocation, 'remote.txt', [account])).content, `Hello from ${protocol}`);
     const queue = new Transfers(engine, () => [account], () => {});
     await queue.add({ source: localLocation, destination: remoteLocation, files: [{ name: 'local.txt', isDirectory: false, size: 10 }] });
     await queueDone(queue);

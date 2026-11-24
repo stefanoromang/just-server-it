@@ -1,9 +1,7 @@
 node_modules/
 dist/
 release/
-engine/
 .DS_Store
-test-results/
-*.vault
-*.part
-release-assets/
+engine/*/rclone
+engine/*/rclone.exe
+docs/*.png

@@ -1,25 +1,43 @@
-# JUST SERVER IT — development release
+# JUST SERVER SERVICE 0.2.0 — 24 November 2026
 
-Created by **Stefano Roman Guness**. Server/cloud files on the left, local files on the right. Copy with drag-and-drop or the transfer arrows.
+## Interface
 
-## Downloads — no administrator installation
+- Distinct Files, Connections, Bookmarks and Transfers sections, instead of navigation that only scrolled the same page.
+- Compact, legible two-pane workspace; explicit Upload/Download labels, clearer selection/status controls, responsive cards and accessible focus states.
+- Search storage providers, show/hide password fields and keep unsaved per-provider form drafts in memory until close/save.
+- Settings and Help use direct labels and explain the actual workflow and feature limits.
 
-- **Windows x64:** run the `.exe`. It installs for your current user only; elevation is disabled.
-- **Mac Apple Silicon:** download the `mac-arm64.zip`; **Intel Mac:** use `mac-x64.zip`. Extract and move `JUST SERVER IT.app` to `~/Applications`, not `/Applications`. The optional `install-user.command`, placed next to the extracted app, does this without sudo and refuses to overwrite an existing app.
-- **Linux Debian x64:** download `.AppImage`, make executable, keep it inside your home directory. Optional: `sh install-user-linux.sh /path/to/download.AppImage` installs into `~/.local/opt/just-server-it` and adds a per-user menu entry. FUSE support may be needed to run AppImages.
+## Ten features
 
-All builds include the project-local rclone engine. No root service, machine-wide auto-start task or system-wide installer is created.
+1. Separate back/forward folder histories.
+2. Persistent local/remote folder bookmarks.
+3. Current-folder file-type filters.
+4. Per-pane sorting with ascending/descending order.
+5. Invert selection and selected-byte summary.
+6. Pre-copy review with same-name and symbolic-link skips.
+7. Retry all failed transfers.
+8. Credential-free JSON session activity export (filenames remain included).
+9. Rename saved connections, preserving IDs and credentials.
+10. Escaped, bounded, read-only UTF-8 text previews.
 
-## Updates
+## Logic and safety
 
-The installed app automatically checks this repository's latest stable release **Monday and Thursday**, catches up on launch if it was closed, verifies an **Ed25519-signed manifest** and each download's SHA-256, and installs a valid update on the next safe app quit/restart. Transfers and mounted drives prevent automatic replacement. It never asks for administrator elevation.
+- Determine source type/size from a backend listing, not renderer-supplied metadata; recheck queued items before a copy.
+- A cancelled transfer remains owned while asynchronous preparation or its process is active; retry/clear cannot race that cleanup.
+- Block file mutations, connection removal and close while preparation or active copy work is outstanding.
+- Serialize account writes/renames/removal to prevent stale saves resurrecting an account.
+- Collect subprocess output as bytes, preserving multibyte UTF-8 boundaries and enforcing response bounds.
+- Read previews with no-follow/nonblocking regular-file checks; reject binary, malformed text and unsupported extensions.
+- Update mounted-drive UI when its child process exits. Actual FUSE mounts remain unverified.
+- Clear hidden selections after filtering and keep keyboard focus after row updates.
+- Changing SSH address or OAuth fields invalidates the corresponding in-progress verification/authorization state.
 
-Checks run while the app is open; no background service runs after you close it. You can check manually in Preferences. Future releases must be built with an incremented version and published through the signing workflow. An unsigned or tampered update is rejected.
+## Publishing and installation
 
-## Current scope
+Published on `feature/just-server-service-0.2.0` in `stefanoromang/just-server-it`, not merged into main. The older working folder, its uncommitted edits and update channel are not modified. This branch is the independent JUST SERVER SERVICE product; it intentionally does not inherit JUST SERVER IT's updater, signing key or distribution workflow.
 
-Real local/FTP/SFTP/WebDAV/S3-compatible list/upload/download tests pass. Local saved accounts survive encrypted-vault restart. Includes 14 connection choices, SSH host-key verification, profile/bookmark settings import, transfer queue, conflict protection, search, comparison, themes and grid/list views.
+Same JUST SERVER SERVICE bundle/storage identity as 0.1.0. Apple Silicon package installs for the current user under `~/Applications`; it is ad-hoc signed, not notarized. No automatic update system was introduced.
 
-**Alpha limitations:** live third-party cloud consent flows and drive mounting are not fully tested. Windows/Linux installers are native-CI builds, not manually certified on user hardware. Mounting separately requires macFUSE/WinFsp/FUSE3. No native File Provider/Cloud Files sync, Cryptomator, sharing or version-history parity. Mac builds are not Apple-signed/notarized; Windows builds are not Authenticode-signed, so normal OS trust warnings may appear. The app uses a separate pinned release-signing key to authenticate automatic updates.
+## Known limits
 
-See README.md and docs/VERIFICATION.md for exact checks and limitations. This is not a claim of complete Cyberduck/Mountain Duck feature parity.
+No promise of perfection or full Cyberduck/Mountain Duck parity. Real-account OAuth/cloud services, FTPS, SMB, Windows/Linux packages, native smart sync and FUSE mount/recovery behavior are not certified. Reports/history are session-only; retry is a fresh copy attempt, not guaranteed byte-offset resume. Conflict checks are not transactional against other applications.

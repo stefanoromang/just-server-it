@@ -18,8 +18,11 @@ export const demoApi = {
   async invoke(method, payload) {
     try {
       let data;
-      if (method === 'bootstrap') data = { providers: demoProviders, accounts: structuredClone(accounts), home: '/Users/stefano', localPath: '/Users/stefano', platform: 'darwin', secureStorage: false, engine: 'Interactive preview', transfers: { jobs: structuredClone(jobs), paused }, mounts: [] };
-      else if (method === 'connect') data = accounts.find(a => a.id === payload);
+      if (method === 'bootstrap') data = { providers: demoProviders, accounts: structuredClone(accounts), home: '/Users/stefano', localPath: '/Users/stefano', platform: 'darwin', secureStorage: false, engine: 'Interactive preview', transfers: { jobs: structuredClone(jobs), paused }, mounts: [], version: '0.2.0' };
+      else if (method === 'connect') { data = accounts.find(a => a.id === payload); if (!data) throw new Error('The bookmark’s connection is unavailable. Add that connection again.'); }
+      else if (method === 'renameAccount') { const account = accounts.find(item => item.id === payload.id); if (!account) throw new Error('Connection not found.'); const name = payload.name.trim(); if (!name || name.length > 80) throw new Error('Use a name between 1 and 80 characters.'); account.name = name; data = structuredClone(account); }
+      else if (method === 'preview') { const entry = (folders.get(key(payload.location)) || []).find(item => item.name === payload.name); if (!entry || entry.isDirectory) throw new Error('Choose a text file.'); data = { content: `# ${entry.name}\n\nThis is sample content in the browser preview.\nNo production file was opened.`, bytes: 120, truncated: false }; }
+      else if (method === 'exportActivity') { const blob = new Blob([JSON.stringify({ application: 'JUST SERVER SERVICE', sampleData: true, transfers: jobs.map(({ name, state, bytes, total }) => ({ name, state, bytes, total })) }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'JUST-SERVER-SERVICE-sample-activity.json'; link.click(); URL.revokeObjectURL(url); data = true; }
       else if (method === 'list') {
         if (!folders.has(key(payload))) folders.set(key(payload), [file('Project notes.md', 3200), file('Assets', 0, true), file('Reference.jpg', 1240000)]);
         data = structuredClone(folders.get(key(payload)));
@@ -55,6 +58,7 @@ export const demoApi = {
         if (payload.action === 'clear') jobs = [];
         if (payload.action === 'pause') paused = true;
         if (payload.action === 'resume') paused = false;
+        if (payload.action === 'retry-failed') for (const job of jobs) if (job.state === 'failed') { const destination = folders.get(key(job.destination)) || []; if (!destination.some(item => item.name === job.name)) { const source = (folders.get(key(job.source)) || []).find(item => item.name === job.name); if (source) { destination.push(structuredClone(source)); job.state = 'completed'; job.error = null; } } }
         emit(); data = { jobs, paused };
       } else if (method === 'mkdir') {
         if (!folders.has(key(payload.location))) folders.set(key(payload.location), []);
