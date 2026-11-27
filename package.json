@@ -1,8 +1,8 @@
 {
   "name": "just-server-service",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Private server and cloud file transfers in one desktop workspace.",
-  "author": "Stefano Roman Guness",
+  "author": "Stefano Roman Gunness",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
@@ -14,6 +14,8 @@
     "test:desktop": "npm run build && node tests/desktop.cjs",
     "test:browser": "node tests/browser.cjs",
     "test:features": "node tests/features-browser.cjs",
+    "test:aurora": "node tests/aurora-browser.cjs",
+    "screenshots": "node scripts/screenshots.cjs",
     "dist:mac": "npm run build && electron-builder --mac dir && node scripts/sign-local.cjs"
   },
   "dependencies": {
@@ -31,10 +33,10 @@
     "appId": "com.collectiviq.justserverservice",
     "productName": "JUST SERVER SERVICE",
     "executableName": "JUST SERVER SERVICE",
-    "copyright": "Copyright © 2026 Stefano Roman Guness",
-    "directories": { "output": "release/0.2.0" },
-    "files": ["dist/**/*", "desktop/**/*", "package.json"],
+    "copyright": "Copyright © 2026 Stefano Roman Gunness",
+    "directories": { "output": "release/0.3.0" },
+    "files": ["dist/**/*", "desktop/**/*", "assets/brand/logo.png", "assets/brand/app-icon.png", "package.json"],
     "extraResources": [{ "from": "engine/${os}-${arch}", "to": "engine", "filter": ["rclone*", "COPYING", "manifest.json"] }],
-    "mac": { "category": "public.app-category.utilities", "identity": null }
+    "mac": { "category": "public.app-category.utilities", "identity": null, "icon": "assets/brand/app.icns" }
   }
 }

@@ -27,7 +27,7 @@ const { tempRoot } = require('./paths.cjs');
     assert.equal(await next.locator('html').getAttribute('data-theme'), 'dark');
     assert.equal(await next.locator('html').getAttribute('data-color'), 'violet');
     const after = await next.evaluate(() => window.serverIt.invoke('bootstrap'));
-    assert.equal(after.data.version, '0.2.0');
+    assert.equal(after.data.version, require('../package.json').version);
     if (before.secure) {
       assert.equal(after.data.accounts[0].id, before.account.id);
       assert.equal(after.data.accounts[0].name, 'Upgrade account');
@@ -37,6 +37,6 @@ const { tempRoot } = require('./paths.cjs');
     } else console.log('LIMIT: secure storage unavailable; no persisted-account assertion.');
     if (cipher) assert.equal(await app.evaluate(({ safeStorage }, value) => safeStorage.decryptString(Buffer.from(value, 'base64')), cipher), 'upgrade-test-secret');
     assert.equal(await fs.readFile(path.join(remote, 'keep.txt'), 'utf8'), 'KEEP');
-    console.log('PASS: 0.1.0 → 0.2.0 preserves appearance, account identity, encrypted data and files');
+    console.log('PASS: previous package → current package preserves appearance, account identity, encrypted data and files');
   } finally { if (app) await app.close(); await fs.rm(data, { recursive: true, force: true }); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

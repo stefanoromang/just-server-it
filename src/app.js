@@ -2,17 +2,21 @@ import { createIcons, ArrowLeftRight, Terminal, Server, Globe, Box, Triangle, Bo
 import { demoApi } from './demo.js';
 import './style.css';
 import './service.css';
-import { fileTypes, fileType, filterFiles, selectionSummary, visit, readBookmarks, transferReview } from './workspace.mjs';
+import './aurora.css';
+import logoUrl from '../assets/brand/logo.png';
+import { fileTypes, fileType, filterFiles, selectionSummary, visit, readBookmarks, transferReview, matchesGlob, isDifferent, estimateTime, readPins } from './workspace.mjs';
 
 const demo = !window.serverIt;
 const icons = { ArrowLeftRight, Terminal, Server, Globe, Box, Triangle, Boxes, Cloud, Archive, Layers, Network, Folder, LayoutPanelLeft, ArrowDownUp, Plus, Ellipsis, ShieldCheck, Settings2, CircleHelp, ChevronRight, LockKeyhole, Moon, Sun, PanelsTopLeft, Search, Columns2, LayoutGrid, List, RefreshCw, ArrowRight, ArrowLeft, MousePointer2, ArrowUp, ArrowDown, Laptop, FolderOpen, FolderPlus, ArrowDownToLine, Download, CloudUpload, Image, FileArchive, FileText, Figma, FileCode2, File, HardDrive, SearchX, CircleAlert, CircleCheck, X, Plug, ExternalLink, Fingerprint, Check, Trash2, RotateCcw, ListX, Pause, Play };
 const api = window.serverIt || demoApi;
-const colorThemes = { forest: 'Forest', ocean: 'Ocean', violet: 'Violet', amber: 'Amber', graphite: 'Graphite' };
+const colorThemes = { aurora: 'Aurora', forest: 'Forest', ocean: 'Ocean', violet: 'Violet', amber: 'Amber', graphite: 'Graphite' };
 const state = { providers: [], accounts: [], account: null, home: '', platform: 'darwin', engine: null, secureStorage: false, vaultError: null, localPath: '', remotePath: '', files: { local: [], remote: [] }, selected: { local: new Set(), remote: new Set() }, loading: { local: false, remote: false }, errors: { local: '', remote: '' }, generations: { local: 0, remote: 0 }, transfers: { jobs: [], paused: false }, query: '', showHidden: localStorage.getItem('jsi-hidden') === 'true', theme: localStorage.getItem('jsi-theme') || 'light', compare: false, view: 'list', activePane: 'local', dialog: null, provider: 'sftp', token: '', hostScan: null, busy: false, transferTab: 'all', mounts: [], sidebar: 'files', drag: null, toast: null, version: '0.2.0' };
 const $ = selector => document.querySelector(selector);
 Object.assign(state, { fileType: 'all', sorts: { local: { key: 'name', direction: 1 }, remote: { key: 'name', direction: 1 } }, history: { local: { entries: [], index: -1 }, remote: { entries: [''], index: 0 } }, bookmarks: readBookmarks(localStorage.getItem('jss-bookmarks')), connectionDrafts: {}, providerQuery: '' });
 state.theme = state.theme === 'dark' ? 'dark' : 'light';
-state.colorTheme = Object.hasOwn(colorThemes, localStorage.getItem('jsi-color-theme')) ? localStorage.getItem('jsi-color-theme') : 'forest';
+state.colorTheme = Object.hasOwn(colorThemes, localStorage.getItem('jsi-color-theme')) ? localStorage.getItem('jsi-color-theme') : 'aurora';
+Object.assign(state, { pins: readPins(localStorage.getItem('jss-pins')), connectionQuery: '', bookmarkQuery: '', transferQuery: '', searchScope: 'both', differences: false, density: localStorage.getItem('jss-density') === 'compact' ? 'compact' : 'comfortable', largeText: localStorage.getItem('jss-large-text') === 'true', previewWrap: true, previewLines: false, connectionHealth: {}, quickPlaces: [], paletteQuery: '' });
+state.version = '0.3.0';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const icon = (name, size = 18, cls = '') => `<i data-lucide="${name}" width="${size}" height="${size}" class="${cls}" aria-hidden="true"></i>`;
 const button = (action, label, glyph, cls = '', attrs = '') => `<button type="button" data-action="${action}" class="${cls}" ${attrs}>${glyph ? icon(glyph) : ''}<span>${label}</span></button>`;
@@ -32,6 +36,8 @@ function decorate() { createIcons({ icons }); }
 function applyAppearance() {
   document.documentElement.dataset.theme = state.theme;
   document.documentElement.dataset.color = state.colorTheme;
+  document.documentElement.dataset.density = state.density;
+  document.documentElement.dataset.largeText = String(state.largeText);
   const toggle = $('[data-action="theme"]');
   if (toggle) {
     const label = `Switch to ${state.theme === 'light' ? 'dark' : 'light'} mode`;
@@ -66,7 +72,8 @@ function render() {
   if (state.dialog) renderDialog();
 }
 function visibleFiles(side) {
-  return filterFiles(state.files[side], { query: state.query, type: state.fileType, hidden: state.showHidden, ...state.sorts[side] });
+  const files = filterFiles(state.files[side], { query: state.searchScope === 'both' || state.searchScope === side ? state.query : '', type: state.fileType, hidden: state.showHidden, ...state.sorts[side] });
+  return state.differences && state.account ? files.filter(file => isDifferent(file, state.files[side === 'local' ? 'remote' : 'local'])) : files;
 }
 function renderPane(side) {
   const remote = side === 'remote', account = state.account;
@@ -94,7 +101,9 @@ function enhancePane(side) {
   pane.querySelector('.pathbar').insertAdjacentHTML('beforebegin', `<div class="pane-navigation">${iconButton(`back-${side}`, `Back in ${side} pane`, 'arrow-left', history.index <= 0 || unavailable ? 'disabled' : '')}${iconButton(`forward-${side}`, `Forward in ${side} pane`, 'arrow-right', history.index >= history.entries.length - 1 || unavailable ? 'disabled' : '')}<span>${side === 'remote' ? 'REMOTE STORAGE' : 'LOCAL FILES'}</span>${iconButton(`bookmark-${side}`, `Bookmark ${side} folder`, 'folder-plus', unavailable ? 'disabled' : '')}</div>`);
   const selected = selectionSummary(state.files[side], state.selected[side]);
   if (!unavailable) {
-    pane.querySelector('.pathbar').insertAdjacentHTML('afterend', `<div class="selection-tools"><span>${selected.count ? `${selected.count} selected · ${bytes(selected.bytes)}${selected.folders ? ' + folder contents' : ''}` : `${visibleFiles(side).length} of ${state.files[side].length} items`}</span>${button(`invert-${side}`, 'Invert selection', 'check', 'text-button')}</div>`);
+    pane.querySelector('.pathbar').insertAdjacentHTML('afterend', `<div class="selection-tools"><span>${selected.count ? `${selected.count} selected · ${bytes(selected.bytes)}${selected.folders ? ' + folder contents' : ''}` : `${visibleFiles(side).length} of ${state.files[side].length} items`}</span><div>${button(`pattern-${side}`, 'Select pattern', 'search', 'text-button')}${button(`invert-${side}`, 'Invert selection', 'check', 'text-button')}${button(`clear-selection-${side}`, 'Clear', 'x', 'text-button', selected.count ? '' : 'disabled')}</div></div>`);
+    pane.querySelector('.pane-navigation').insertAdjacentHTML('beforeend', iconButton(`copy-path-${side}`, `Copy ${side} location`, 'file-text'));
+    if (side === 'local' && state.quickPlaces.length) pane.querySelector('.pathbar').insertAdjacentHTML('beforebegin', `<div class="quick-places" aria-label="Local quick places">${state.quickPlaces.map((place, index) => button('quick-place', escape(place.name), null, 'text-button', `data-index="${index}"`)).join('')}</div>`);
     pane.querySelectorAll('.table-head [data-action^="sort-"]').forEach(control => {
       const key = control.dataset.action.slice(5), active = state.sorts[side].key === key;
       control.dataset.side = side;
@@ -110,28 +119,39 @@ function enhancePane(side) {
   for (const [control, label] of [[download, 'Download'], [upload, 'Upload']]) if (control && !control.querySelector('span')) control.insertAdjacentHTML('beforeend', `<span>${label}</span>`);
 }
 function connectionCards() {
-  return `<div class="section-intro"><h2>Saved connections</h2><p>Connect to browse files. Manage a connection to change its display name or remove it.</p></div><div class="connection-cards">${state.accounts.map(account => `<article class="connection-card">${serviceIcon(account.provider)}<div><h3>${escape(account.name)}</h3><p>${escape(account.protocol)}</p><small>${account.remembered ? 'Saved with OS encryption' : 'Session only'}${state.account?.id === account.id ? ' · Active' : ''}</small></div><div class="card-actions">${button('connect', 'Browse files', 'folder-open', 'primary', `data-id="${escape(account.id)}"`)}${button('account-options', 'Manage', 'settings-2', 'secondary', `data-id="${escape(account.id)}"`)}</div></article>`).join('') || `<div class="section-empty">${icon('plug', 34)}<h3>No connections yet</h3><p>Add a server, a cloud account, or a local test folder.</p>${button('new-connection', 'Add your first connection', 'plus', 'primary')}</div>`}</div><div class="section-note">${icon('shield-check')}<p>Passwords and tokens stay in this app’s encrypted vault. Removing a connection never deletes its remote files.</p></div>`;
+  const accounts = state.accounts.filter(account => `${account.name} ${account.protocol}`.toLowerCase().includes(state.connectionQuery.toLowerCase())).sort((a, b) => Number(state.pins.includes(b.id)) - Number(state.pins.includes(a.id)) || a.name.localeCompare(b.name));
+  return `<div class="section-intro"><h2>Saved connections</h2><p>A little server room. A lot less cable spaghetti.</p><label class="section-search">Find a connection<input id="connection-search" type="search" value="${escape(state.connectionQuery)}" placeholder="Search names or services…"></label></div><div class="connection-cards">${accounts.map(account => `<article class="connection-card">${serviceIcon(account.provider)}<div><h3>${escape(account.name)}</h3><p>${escape(account.protocol)}</p><small>${account.remembered ? 'Saved with OS encryption' : 'Session only'}${state.account?.id === account.id ? ' · Active' : ''}</small><p class="health-result">${escape(state.connectionHealth[account.id] || 'Not checked this session')}</p></div><div class="card-actions">${button('connect', 'Browse files', 'folder-open', 'primary', `data-id="${escape(account.id)}"`)}${button('test-connection', 'Test access', 'shield-check', 'secondary', `data-id="${escape(account.id)}"`)}${button('pin-connection', state.pins.includes(account.id) ? 'Unpin' : 'Pin', 'check', 'text-button', `data-id="${escape(account.id)}" aria-pressed="${state.pins.includes(account.id)}"`)}${button('account-options', 'Manage', 'settings-2', 'secondary', `data-id="${escape(account.id)}"`)}</div></article>`).join('') || `<div class="section-empty">${icon('plug', 34)}<h3>${state.accounts.length ? 'No matching connections' : 'No connections yet'}</h3><p>Add a server, a cloud account, or a local test folder.</p>${button('new-connection', 'Add a connection', 'plus', 'primary')}</div>`}</div><div class="section-note">${icon('shield-check')}<p>Credentials stay in the encrypted vault. Pinning and renaming never change your remote files.</p></div>`;
 }
 function bookmarkCards() {
-  return `<div class="section-intro"><h2>Saved folders</h2><p>Use the folder-plus button above either file pane to save a location. Bookmarks store paths, never credentials.</p></div><div class="bookmark-cards">${state.bookmarks.map(mark => `<article class="bookmark-card">${icon(mark.side === 'local' ? 'laptop' : 'cloud', 24)}<div><h3>${escape(mark.name)}</h3><p>${escape(mark.path || '/')}</p><small>${mark.side === 'local' ? 'This computer' : escape(state.accounts.find(a => a.id === mark.accountId)?.name || 'Connection unavailable')}</small></div><div class="card-actions">${button('open-bookmark', 'Open folder', 'folder-open', 'secondary', `data-id="${escape(mark.id)}"`)}${iconButton('remove-bookmark', `Remove bookmark ${escape(mark.name)}`, 'x', `data-id="${escape(mark.id)}"`)}</div></article>`).join('') || '<div class="section-empty"><h3>Your shortcuts will appear here</h3><p>Open Files, navigate to a folder, then save a bookmark.</p></div>'}</div>`;
+  return `<div class="section-intro"><h2>Saved folders</h2><p>Your favorite folders, minus the breadcrumb expedition.</p><label class="section-search">Find a bookmark<input id="bookmark-search" type="search" value="${escape(state.bookmarkQuery)}" placeholder="Search labels or paths…"></label></div><div class="bookmark-cards">${state.bookmarks.filter(mark => `${mark.name} ${mark.path}`.toLowerCase().includes(state.bookmarkQuery.toLowerCase())).map(mark => `<article class="bookmark-card">${icon(mark.side === 'local' ? 'laptop' : 'cloud', 24)}<div><h3>${escape(mark.name)}</h3><p>${escape(mark.path || '/')}</p><small>${mark.side === 'local' ? 'This computer' : escape(state.accounts.find(a => a.id === mark.accountId)?.name || 'Connection unavailable')}</small></div><div class="card-actions">${button('open-bookmark', 'Open folder', 'folder-open', 'secondary', `data-id="${escape(mark.id)}"`)}${button('rename-bookmark', 'Rename', null, 'text-button', `data-id="${escape(mark.id)}"`)}${iconButton('remove-bookmark', `Remove bookmark ${escape(mark.name)}`, 'x', `data-id="${escape(mark.id)}"`)}</div></article>`).join('') || '<div class="section-empty"><h3>No bookmarks to show</h3><p>Save a folder from Files, or try a different search.</p></div>'}</div>`;
+}
+function storyContent() {
+  return `<section class="creator-story"><div class="story-heading"><img src="${logoUrl}" alt="Just Server It server and cloud logo"><div><div class="eyebrow">A SMALL APP. A VERY REASONABLE REBELLION.</div><h2>Why Stefano built it.</h2><p>Three steps. Fewer tabs. Happier folders.</p></div></div><div class="story-steps"><article><span>01 / THE TANGLE</span><h3>Files everywhere.<br>Patience, not so much.</h3><p>A server here. A cloud there. Another window asking where that one file went. The goal: give scattered storage a proper meeting place.</p></article><article><span>02 / THE BRIDGE</span><h3>Make “over there”<br>feel right here.</h3><p>Put remote and local files side by side. Make the direction obvious. Review the trip before the copy leaves the station.</p></article><article><span>03 / THE PROMISE</span><h3>Less fiddling.<br>More “done.”</h3><p>Keep credentials local, originals intact, and useful controls within reach. Serious about files. Cheerfully allergic to unnecessary fuss.</p></article></div><footer>Created by <strong>Stefano Roman Gunness</strong> · This is the product’s purpose, not an invented quote or personal anecdote.</footer></section>`;
 }
 function enhanceWorkspace() {
-  const nav = $('nav[aria-label="Main navigation"]'), views = { files: 'Files', connections: 'Connections', bookmarks: 'Bookmarks', transfers: 'Transfers' };
+  const nav = $('nav[aria-label="Main navigation"]'), views = { files: 'Files', connections: 'Connections', bookmarks: 'Bookmarks', transfers: 'Transfers', story: 'Why we built it' };
+  $('.brand-mark').innerHTML = `<img src="${logoUrl}" alt="">`;
+  $('.brand>span:last-child').innerHTML = 'Just Server It<small>YOUR STORAGE, IN ORBIT.</small>';
+  $('.creator small').textContent = 'Stefano Roman Gunness';
+  $('.topbar-right').insertAdjacentHTML('afterbegin', button('command-palette', 'Quick actions', 'search', 'quick-action-button', 'aria-keyshortcuts="Meta+K Control+K"'));
   nav.querySelector('[data-action="workspace"] span').textContent = 'Files';
   nav.querySelector('[data-action="activity"]').insertAdjacentHTML('beforebegin', `${button('connections-view', 'Connections', 'plug', `nav-item ${state.sidebar === 'connections' ? 'active' : ''}`)}${button('bookmarks-view', 'Bookmarks', 'folder', `nav-item ${state.sidebar === 'bookmarks' ? 'active' : ''}`)}`);
+  nav.querySelector('[data-action="activity"]').insertAdjacentHTML('afterend', button('story-view', 'Why we built it', 'circle-help', `nav-item ${state.sidebar === 'story' ? 'active' : ''}`));
+  const rows = [...$('#connections').children]; rows.sort((a, b) => Number(state.pins.includes(b.querySelector('[data-id]')?.dataset.id)) - Number(state.pins.includes(a.querySelector('[data-id]')?.dataset.id))).forEach(row => $('#connections').append(row));
   document.querySelectorAll('.sidebar .nav-item,.sidebar .add-connection,.sidebar .connection').forEach(control => { control.setAttribute('aria-label', control.textContent.trim().replace(/\s+/g, ' ')); });
   $('.breadcrumb span').textContent = views[state.sidebar] || 'Files';
   if (state.sidebar === 'files') {
     $('.tools-right').insertAdjacentHTML('afterbegin', `<select id="file-type" aria-label="Filter by file type">${Object.entries(fileTypes).map(([value, label]) => `<option value="${value}" ${state.fileType === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`);
     for (const side of ['remote', 'local']) enhancePane(side);
+    $('.workspace-tools').insertAdjacentHTML('afterend', `<div class="smart-tools"><label>Search in<select id="search-scope" aria-label="Search scope">${[['both', 'Both panes'], ['remote', 'Remote only'], ['local', 'Local only']].map(([value, label]) => `<option value="${value}" ${state.searchScope === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${button('differences-only', 'Differences only', 'columns-2', 'text-button', `aria-pressed="${state.differences}" ${!state.account ? 'disabled' : ''}`)}${button('toggle-hidden', state.showHidden ? 'Hide hidden files' : 'Show hidden files', 'file', 'text-button', `aria-pressed="${state.showHidden}"`)}<span>Try <code>ext:pdf min:1mb -draft</code></span></div>`);
   } else {
-    const titles = { connections: ['Your connections.', 'Manage saved accounts and add new storage.'], bookmarks: ['Folders, one click away.', 'Shortcuts to the locations you use most.'], transfers: ['Every transfer. In view.', 'Follow progress, recover from errors, and export session activity.'] };
+    const titles = { connections: ['Your connections.', 'Manage saved accounts and add new storage.'], bookmarks: ['Folders, one click away.', 'Shortcuts to the locations you use most.'], transfers: ['Every transfer. In view.', 'Follow progress, recover from errors, and export session activity.'], story: ['A little less complicated.', 'The reason behind the server, the cloud, and the spark.'] };
     const [title, detail] = titles[state.sidebar];
     $('.workspace-heading h1').textContent = title; $('.workspace-heading p').textContent = detail;
     for (const selector of ['.workspace-tools', '.file-workspace', '.workspace-hint']) $(selector)?.remove();
     if (state.sidebar !== 'transfers') {
       $('#transfer-panel').remove();
-      $('.footer').insertAdjacentHTML('beforebegin', state.sidebar === 'connections' ? connectionCards() : bookmarkCards());
+      $('.footer').insertAdjacentHTML('beforebegin', state.sidebar === 'connections' ? connectionCards() : state.sidebar === 'story' ? storyContent() : bookmarkCards());
     } else $('#transfer-panel').classList.add('expanded-transfers');
   }
   const panel = $('#transfer-panel'); if (panel) enhanceTransfers(panel);
@@ -141,9 +161,22 @@ function enhanceTransfers(panel = $('#transfer-panel')) {
   if (!panel) return;
   const jobs = state.transfers.jobs, failed = jobs.filter(job => job.state === 'failed').length;
   panel.querySelector('.transfer-controls').insertAdjacentHTML('afterbegin', `${button('retry-failed', 'Retry failed', 'rotate-ccw', 'text-button', failed ? '' : 'disabled')}${button('export-activity', 'Export report', 'arrow-down-to-line', 'text-button', jobs.length ? '' : 'disabled')}`);
+  panel.querySelector('.transfer-tabs').insertAdjacentHTML('beforeend', `<button type="button" data-action="transfer-tab" data-tab="failed" aria-pressed="${state.transferTab === 'failed'}">Failed</button>`);
+  panel.querySelector('.transfer-controls').insertAdjacentHTML('beforeend', button('cancel-waiting', 'Cancel waiting', 'x', 'text-button', jobs.some(job => job.state === 'queued') ? '' : 'disabled'));
+  panel.querySelector('.transfer-heading').insertAdjacentHTML('afterend', `<label class="transfer-search">Find a transfer<input id="transfer-search" type="search" placeholder="Filter this session by filename…" value="${escape(state.transferQuery)}"></label>`);
+  const filtered = transferJobs();
+  panel.querySelectorAll('.transfer-row').forEach((row, index) => { const job = filtered[index]; if (!job) return; const eta = estimateTime(job); if (eta) row.querySelector('.transfer-progress').insertAdjacentHTML('beforeend', `<small class="eta">${eta}</small>`); if (job.state === 'queued') row.insertAdjacentHTML('beforeend', iconButton('prioritize-transfer', `Move ${escape(job.name)} to front`, 'arrow-up', `data-id="${escape(job.id)}"`)); });
   panel.querySelector('.transfer-heading').insertAdjacentHTML('afterend', `<div class="transfer-summary"><span><strong>${jobs.filter(job => ['queued', 'running'].includes(job.state)).length}</strong> active</span><span><strong>${jobs.filter(job => job.state === 'completed').length}</strong> completed</span><span class="${failed ? 'failure-count' : ''}"><strong>${failed}</strong> need attention</span><small>Session only · queue pause does not stop a running copy</small></div>`);
 }
-function refreshTransfers() { const panel = $('#transfer-panel'); if (panel) { panel.innerHTML = renderTransfers(); enhanceTransfers(panel); decorate(); } }
+function transferJobs() {
+  return [...state.transfers.jobs].filter(job => (state.transferTab === 'active' ? ['queued', 'running'].includes(job.state) : state.transferTab === 'completed' ? job.state === 'completed' : state.transferTab === 'failed' ? job.state === 'failed' : true) && job.name.toLowerCase().includes(state.transferQuery.toLowerCase())).reverse();
+}
+function refreshTransfers() {
+  const panel = $('#transfer-panel'); if (!panel) return;
+  const focused = document.activeElement?.id === 'transfer-search', cursor = focused ? document.activeElement.selectionStart : 0;
+  panel.innerHTML = renderTransfers(); enhanceTransfers(panel); decorate();
+  if (focused) { $('#transfer-search').focus({ preventScroll: true }); $('#transfer-search').setSelectionRange(cursor, cursor); }
+}
 function saveBookmarks() { localStorage.setItem('jss-bookmarks', JSON.stringify(state.bookmarks)); }
 function captureConnectionDraft() {
   const form = $('#connection-form'); if (!form) return;
@@ -162,8 +195,7 @@ function enhanceConnection() {
 }
 function renderTransfers() {
   const jobs = state.transfers.jobs;
-  const active = jobs.filter(j => ['queued', 'running'].includes(j.state));
-  const filtered = state.transferTab === 'active' ? active : state.transferTab === 'completed' ? jobs.filter(j => j.state === 'completed') : jobs;
+  const filtered = transferJobs().reverse();
   return `<div class="transfer-heading"><div class="transfer-heading-left"><h2>${icon('arrow-down-up', 17)} Transfers ${jobs.length ? `<span class="count">${jobs.length}</span>` : ''}</h2><div class="transfer-tabs" role="group" aria-label="Filter transfers">${['all', 'active', 'completed'].map(tab => `<button type="button" data-action="transfer-tab" data-tab="${tab}" aria-pressed="${state.transferTab === tab}">${tab === 'all' ? 'All' : tab === 'active' ? 'In progress' : 'Completed'}</button>`).join('')}</div></div><div class="transfer-controls">${button('pause-queue', state.transfers.paused ? 'Resume queue' : 'Pause queue', state.transfers.paused ? 'play' : 'pause', 'text-button')}${iconButton('clear-transfers', 'Clear finished transfers', 'list-x', !jobs.length ? 'disabled' : '')}</div></div><div class="transfer-content" aria-live="polite">${filtered.length ? `<div class="transfer-list">${[...filtered].reverse().map(job => `<div class="transfer-row"><span class="transfer-direction ${job.state === 'failed' ? 'failed' : ''}">${icon(job.state === 'completed' ? 'check' : job.state === 'failed' ? 'circle-alert' : job.source.side === 'local' ? 'arrow-up' : 'arrow-down', 18)}</span><div class="transfer-file"><strong>${escape(job.name)}</strong><span>${job.source.side === 'local' ? 'This computer → Remote storage' : 'Remote storage → This computer'}${job.error ? ` · ${escape(job.error)}` : ''}</span></div><div class="transfer-progress"><span>${job.state === 'running' ? `${bytes(job.bytes)} / ${bytes(job.total)}` : job.state === 'completed' ? bytes(job.bytes) : job.state}${job.speed ? ` · ${bytes(job.speed)}/s` : ''}</span><progress max="${job.total || 1}" value="${job.state === 'completed' ? job.total || 1 : job.bytes}" aria-label="${escape(job.name)} progress"></progress></div><span class="job-status ${job.state}">${job.state === 'completed' ? 'Complete' : job.state === 'running' ? 'Transferring' : job.state === 'queued' ? 'In queue' : job.state === 'failed' ? 'Needs attention' : 'Cancelled'}</span>${['queued', 'running'].includes(job.state) ? iconButton('cancel-transfer', `Cancel ${escape(job.name)}`, 'x', `data-id="${job.id}"`) : ['failed', 'cancelled'].includes(job.state) ? iconButton('retry-transfer', `Retry ${escape(job.name)}`, 'rotate-ccw', `data-id="${job.id}"`) : '<span class="job-end"></span>'}</div>`).join('')}</div>` : `<div class="transfers-empty"><span class="transfer-empty-icon">${icon('arrow-down-up', 23)}</span><div><strong>${state.transferTab === 'all' ? 'Nothing in transit. Everything in place.' : state.transferTab === 'active' ? 'No files in transit.' : 'No completed transfers yet.'}</strong><p>Your transfers appear here, with progress you can actually follow.</p></div><span class="transfer-tip">Ready when you are.</span></div>`}</div>`;
 }
 async function load(side) {
@@ -201,7 +233,13 @@ function dialogShell(title, content, cls = '', footer = '') { return `<dialog op
 function renderDialog() {
   const d = state.dialog; if (!d) return;
   let html = '';
-  if (d.type === 'review') {
+  if (d.type === 'palette') {
+    html = dialogShell('What would you like to do?', `<label class="palette-search">Search actions<input id="palette-search" type="search" placeholder="Files, connection, bookmarks, theme…" autocomplete="off"></label><div class="palette-actions">${[['workspace', 'Open files', 'layout-panel-left'], ['connections-view', 'Manage connections', 'plug'], ['bookmarks-view', 'Open bookmarks', 'folder'], ['activity', 'View transfers', 'arrow-down-up'], ['new-connection', 'Add a connection', 'plus'], ['story-view', 'Why Stefano built it', 'circle-help'], ['settings', 'Preferences', 'settings-2'], ['theme', 'Toggle light / dark', 'moon']].map(([action, label, glyph]) => button('palette-run', label, glyph, 'palette-item', `data-command="${action}"`)).join('')}</div>`, 'palette-modal');
+  } else if (d.type === 'pattern') {
+    html = dialogShell('Select by filename pattern', `<form id="pattern-form" class="simple-form"><label>Filename pattern<input name="value" required maxlength="150" placeholder="*.pdf or project-??.txt"></label><p class="form-note">* matches any characters; ? matches one. Selects visible names in the ${d.side} pane only. Nothing is copied or deleted.</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}<button type="submit" class="primary">Select matches</button></div></form>`);
+  } else if (d.type === 'rename-bookmark') {
+    html = dialogShell('Rename bookmark', `<form id="rename-bookmark-form" class="simple-form"><label>Bookmark name<input name="value" maxlength="80" required value="${escape(d.name)}"></label><p class="form-note">A new nickname. Same favorite folder.</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}<button type="submit" class="primary">Save bookmark name</button></div></form>`);
+  } else if (d.type === 'review') {
     const ready = d.rows.filter(file => !file.conflict && !file.unsupported);
     html = dialogShell('Review your transfer', `<p class="modal-intro">${d.source.side === 'local' ? 'Upload' : 'Download'} from <strong>${escape(d.source.path || '/')}</strong> to <strong>${escape(d.destination.path || '/')}</strong>. Originals stay where they are.</p><div class="review-list">${d.rows.map(file => `<div><span>${icon(file.isDirectory ? 'folder' : 'file', 17)}${escape(file.name)}</span><strong class="${file.conflict || file.unsupported ? 'failure-count' : ''}">${file.unsupported ? 'Skip · symbolic link' : file.conflict ? 'Skip · name exists' : 'Ready to copy'}</strong></div>`).join('')}</div><p class="form-note">${ready.length} of ${d.rows.length} items ready. Existing names are skipped here and checked again before copying. Folder sizes do not include their contents. Other applications can still change the destination.</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}${button('confirm-transfer', `Copy ${ready.length} item${ready.length === 1 ? '' : 's'}`, 'arrow-left-right', 'primary', ready.length ? '' : 'disabled')}</div>`, 'review-modal');
   } else if (d.type === 'bookmark') {
@@ -235,6 +273,14 @@ function renderDialog() {
     html = dialogShell('Remove this connection?', `<p class="modal-intro">The saved account and its credentials will be removed from this computer. Your remote files will not be changed.</p><div class="modal-actions">${button('close-dialog', 'Keep account', null, 'secondary')}${button('confirm-remove', 'Remove account', 'trash-2', 'danger', `data-id="${d.id}"`)}</div>`);
   }
   $('#modal-root').innerHTML = `<div class="modal-backdrop">${html}</div>`;
+  if (d.type === 'preview') {
+    $('.text-preview').insertAdjacentHTML('beforebegin', `<div class="preview-tools">${button('preview-wrap', 'Wrap text', null, 'secondary', `aria-pressed="${state.previewWrap}"`)}${button('preview-lines', 'Line numbers', null, 'secondary', `aria-pressed="${state.previewLines}"`)}${button('copy-preview', 'Copy preview text', 'file-text', 'secondary')}</div>`);
+    updatePreview();
+  }
+  if (d.type === 'file') $('.account-details .modal-actions').insertAdjacentHTML('afterbegin', button('copy-file-path', 'Copy path', 'file-text', 'secondary'));
+  if (d.type === 'account') $('.account-details .modal-actions').insertAdjacentHTML('afterbegin', button('disconnect', 'Disconnect view', 'x', 'text-button', state.account?.id === d.id ? '' : 'disabled'));
+  if (d.type === 'settings') $('.settings-content').insertAdjacentHTML('afterbegin', `<div class="setting"><div><strong>Row density</strong><p>Room to breathe, or room for more files.</p></div><select id="density-select" aria-label="Row density"><option value="comfortable" ${state.density === 'comfortable' ? 'selected' : ''}>Comfortable</option><option value="compact" ${state.density === 'compact' ? 'selected' : ''}>Compact</option></select></div><div class="setting"><div><strong>Larger text</strong><p>A little less squinting. Remembered on this computer.</p></div><input type="checkbox" id="large-text" aria-label="Larger text" ${state.largeText ? 'checked' : ''}></div>`);
+  if (d.type === 'help') $('.help-content').insertAdjacentHTML('beforeend', `<h3>Smarter shortcuts</h3><p>⌘/Ctrl K opens quick actions. ⌘/Ctrl L goes to a folder. Search understands <code>ext:pdf</code>, <code>min:1mb</code>, <code>max:20mb</code>, and <code>-draft</code>. These filter the current folder, never scan your whole server.</p>`);
   if (d.type === 'connection') enhanceConnection();
   if (d.type === 'file' && !d.file.isDirectory && !d.file.isSymlink && fileType(d.file) === 'code') $('.account-details .modal-actions').insertAdjacentHTML('afterbegin', button('preview-file', 'Preview text', 'file-text', 'secondary'));
   if (d.type === 'account') $('.account-details .modal-actions').insertAdjacentHTML('afterbegin', button('rename-account', 'Rename connection', null, 'secondary'));
@@ -243,6 +289,12 @@ function renderDialog() {
   if (d.type === 'settings') { $('.about h3').textContent = 'JUST SERVER SERVICE'; $('.about small').firstChild.textContent = `Version ${state.version} · Built on Electron and rclone.`; }
   document.querySelectorAll('.main,.sidebar').forEach(el => el.inert = true); decorate();
   queueMicrotask(() => { const input = d.type === 'rename' ? $('#rename-form input') : null; (input || (d.type === 'delete' ? $('#delete-form [data-action="close-dialog"]') : $('#modal-root input:not([type="checkbox"]), #modal-root button')))?.focus(); input?.select(); });
+}
+function updatePreview() {
+  const pre = $('.text-preview'); if (!pre || state.dialog?.type !== 'preview') return;
+  pre.classList.toggle('no-wrap', !state.previewWrap);
+  if (state.previewLines) pre.innerHTML = state.dialog.result.content.split('\n').map((line, index) => `<span class="preview-line"><span class="line-number" aria-hidden="true">${index + 1}</span><span>${escape(line) || ' '}</span></span>`).join('');
+  else pre.textContent = state.dialog.result.content;
 }
 function formAccount() { const form = $('#connection-form'), values = new FormData(form), provider = providerFor(state.provider); const config = {}; for (const f of provider.fields) config[f.key] = f.type === 'checkbox' ? values.has(f.key) : String(values.get(f.key) || ''); return { provider: state.provider, name: String(values.get('name') || ''), root: String(values.get('root') || ''), config, remember: values.has('remember'), token: state.token }; }
 function dialogError(message) { const el = $('#dialog-error'); if (el) { el.textContent = message; el.focus(); } else toast(message, true); }
@@ -260,7 +312,30 @@ document.addEventListener('click', async event => {
   event.preventDefault(); const action = target.dataset.action;
   if (state.busy && action !== 'dismiss-toast') return;
   try {
-    if (action === 'new-connection') { state.connectionDrafts = {}; openDialog('connection'); }
+    if (action === 'command-palette') openDialog('palette');
+    else if (action === 'palette-run') { const command = target.dataset.command; closeDialog(); const actions = { workspace: 'files', 'connections-view': 'connections', 'bookmarks-view': 'bookmarks', activity: 'transfers', 'story-view': 'story' }; if (actions[command]) { state.sidebar = actions[command]; render(); } else if (command === 'theme') { state.theme = state.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('jsi-theme', state.theme); applyAppearance(); } else openDialog(command === 'new-connection' ? 'connection' : 'settings'); }
+    else if (action === 'story-view') { state.sidebar = 'story'; render(); }
+    else if (action === 'test-connection') {
+      state.busy = true; target.disabled = true;
+      try { const result = await call('testConnection', target.dataset.id); state.connectionHealth[target.dataset.id] = `Access confirmed · ${result.items} items · ${result.milliseconds} ms`; }
+      catch (error) { state.connectionHealth[target.dataset.id] = `Needs attention · ${error.message}`; }
+      finally { state.busy = false; render(); }
+    }
+    else if (action === 'pin-connection') { const id = target.dataset.id; state.pins = state.pins.includes(id) ? state.pins.filter(item => item !== id) : [...state.pins, id].slice(-100); localStorage.setItem('jss-pins', JSON.stringify(state.pins)); render(); }
+    else if (action === 'disconnect') { closeDialog(); state.account = null; state.remotePath = ''; state.files.remote = []; state.selected.remote.clear(); state.generations.remote++; state.loading.remote = false; state.sidebar = 'files'; render(); toast('Browser disconnected. Active transfers and mounted drives are unchanged.'); }
+    else if (action === 'quick-place') { await navigate('local', state.quickPlaces[Number(target.dataset.index)].path); }
+    else if (action === 'differences-only') { state.differences = !state.differences; state.selected.local.clear(); state.selected.remote.clear(); render(); }
+    else if (action === 'toggle-hidden') { state.showHidden = !state.showHidden; localStorage.setItem('jsi-hidden', String(state.showHidden)); state.selected.local.clear(); state.selected.remote.clear(); render(); }
+    else if (action.startsWith('copy-path-')) { const side = action.slice(10); await call('copyText', location(side).path || '/'); toast('Folder path copied.'); }
+    else if (action === 'copy-file-path') { await call('copyText', join(state.dialog.side, state.dialog.location.path, state.dialog.file.name)); toast('File path copied.'); }
+    else if (action === 'preview-wrap' || action === 'preview-lines') { if (action === 'preview-wrap') state.previewWrap = !state.previewWrap; else state.previewLines = !state.previewLines; target.setAttribute('aria-pressed', String(action === 'preview-wrap' ? state.previewWrap : state.previewLines)); updatePreview(); }
+    else if (action === 'copy-preview') { await call('copyText', state.dialog.result.content); toast('Preview text copied.'); }
+    else if (action.startsWith('pattern-')) openDialog('pattern', { side: action.slice(8) });
+    else if (action.startsWith('clear-selection-')) { const side = action.slice(16); state.selected[side].clear(); renderPaneOnly(side); }
+    else if (action === 'rename-bookmark') { const mark = state.bookmarks.find(item => item.id === target.dataset.id); openDialog('rename-bookmark', { id: mark.id, name: mark.name }); }
+    else if (action === 'cancel-waiting') { state.transfers = await call('transferControl', { action: 'cancel-waiting' }); refreshTransfers(); toast('Waiting transfers cancelled. The running copy was not interrupted.'); }
+    else if (action === 'prioritize-transfer') { state.transfers = await call('transferControl', { action: 'prioritize', id: target.dataset.id }); refreshTransfers(); }
+    else if (action === 'new-connection') { state.connectionDrafts = {}; openDialog('connection'); }
     else if (action === 'connections-view' || action === 'bookmarks-view') { state.sidebar = action === 'connections-view' ? 'connections' : 'bookmarks'; render(); }
     else if (/^(back|forward)-/.test(action)) {
       const side = action.split('-')[1], history = state.history[side], next = history.index + (action.startsWith('back') ? -1 : 1);
@@ -349,6 +424,8 @@ document.addEventListener('submit', async event => {
       state.bookmarks.push({ id: crypto.randomUUID(), name, side, path: source.path, ...(side === 'remote' ? { accountId: source.accountId } : {}) });
       saveBookmarks(); closeDialog(); toast('Folder saved in Bookmarks.');
     }
+    else if (form.id === 'pattern-form') { const { side } = state.dialog, pattern = String(new FormData(form).get('value') || ''); state.selected[side] = new Set(visibleFiles(side).filter(file => matchesGlob(file.name, pattern)).map(file => file.name)); closeDialog(); renderPaneOnly(side); toast(`${state.selected[side].size} matching names selected.`); }
+    else if (form.id === 'rename-bookmark-form') { const name = String(new FormData(form).get('value') || '').trim(); if (!name || name.length > 80) throw new Error('Use 1–80 characters.'); state.bookmarks = state.bookmarks.map(mark => mark.id === state.dialog.id ? { ...mark, name } : mark); saveBookmarks(); closeDialog(); render(); }
     else if (form.id === 'rename-account-form') { const account = await call('renameAccount', { id: state.dialog.id, name: String(new FormData(form).get('value') || '') }); state.accounts = state.accounts.map(item => item.id === account.id ? account : item); if (state.account?.id === account.id) state.account = account; closeDialog(); render(); toast('Connection name updated.'); }
     else if (form.id === 'rename-form' || form.id === 'delete-form') {
       const { type, side, file, location: fileLocation } = state.dialog;
@@ -364,6 +441,9 @@ document.addEventListener('submit', async event => {
   finally { state.busy = false; if (submit?.isConnected) { submit.disabled = false; if (form.id === 'rename-form' || form.id === 'delete-form') document.querySelectorAll('.modal button,.modal input').forEach(el => el.disabled = false); } }
 });
 document.addEventListener('input', event => {
+  if (event.target.id === 'palette-search') { const query = event.target.value.toLowerCase(); document.querySelectorAll('.palette-item').forEach(control => control.hidden = !control.textContent.toLowerCase().includes(query)); }
+  if (['connection-search', 'bookmark-search'].includes(event.target.id)) { const id = event.target.id, cursor = event.target.selectionStart; state[id === 'connection-search' ? 'connectionQuery' : 'bookmarkQuery'] = event.target.value; render(); const input = $('#' + id); input.focus(); input.setSelectionRange(cursor, cursor); }
+  if (event.target.id === 'transfer-search') { state.transferQuery = event.target.value; const cursor = event.target.selectionStart; refreshTransfers(); $('#transfer-search').focus(); $('#transfer-search').setSelectionRange(cursor, cursor); }
   if (event.target.id === 'search') { state.query = event.target.value; state.selected.local.clear(); state.selected.remote.clear(); renderPaneOnly('remote'); renderPaneOnly('local'); }
   if (event.target.id === 'provider-search') { const query = event.target.value.toLowerCase(); document.querySelectorAll('.provider-option').forEach(option => option.hidden = !option.textContent.toLowerCase().includes(query)); }
   if (event.target.closest('#connection-form') && ['host', 'port'].includes(event.target.name)) { state.hostScan = null; const verification = $('#host-verification'); if (verification) verification.textContent = 'Address changed. Scan and verify this server before connecting.'; }
@@ -371,7 +451,10 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('change', event => {
   const el = event.target;
-  if (el.id === 'file-type') { state.fileType = el.value; state.selected.local.clear(); state.selected.remote.clear(); renderPaneOnly('remote'); renderPaneOnly('local'); }
+  if (el.id === 'density-select') { state.density = el.value === 'compact' ? 'compact' : 'comfortable'; localStorage.setItem('jss-density', state.density); applyAppearance(); }
+  else if (el.id === 'large-text') { state.largeText = el.checked; localStorage.setItem('jss-large-text', String(el.checked)); applyAppearance(); }
+  else if (el.id === 'search-scope') { state.searchScope = el.value; state.selected.local.clear(); state.selected.remote.clear(); renderPaneOnly('local'); renderPaneOnly('remote'); }
+  else if (el.id === 'file-type') { state.fileType = el.value; state.selected.local.clear(); state.selected.remote.clear(); renderPaneOnly('remote'); renderPaneOnly('local'); }
   else if (el.dataset.select) { const side = el.dataset.select; el.checked ? state.selected[side].add(el.dataset.name) : state.selected[side].delete(el.dataset.name); state.activePane = side; renderPaneOnly(side); }
   else if (el.dataset.selectAll) { const side = el.dataset.selectAll; state.selected[side] = el.checked ? new Set(visibleFiles(side).map(f => f.name)) : new Set(); state.activePane = side; renderPaneOnly(side); }
   else if (el.id === 'hidden-toggle') { state.showHidden = el.checked; state.selected.local.clear(); state.selected.remote.clear(); localStorage.setItem('jsi-hidden', String(el.checked)); renderPaneOnly('remote'); renderPaneOnly('local'); }
@@ -383,9 +466,11 @@ document.addEventListener('keydown', event => {
   if (state.busy) return;
   const editing = event.target.matches('input,textarea,select');
   if (event.key === 'Escape' && state.dialog && !state.busy) { event.preventDefault(); closeDialog(); return; }
-  if (event.key === 'Tab' && state.dialog) { const focusable = [...document.querySelectorAll('.modal button:not([disabled]),.modal input:not([disabled]),.modal select')]; const first = focusable[0], last = focusable.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } }
+  if (event.key === 'Tab' && state.dialog) { const focusable = [...document.querySelectorAll('.modal button:not([disabled]),.modal input:not([disabled]),.modal select,.modal [tabindex="0"]')].filter(el => el.getClientRects().length); const first = focusable[0], last = focusable.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } }
   if ((event.metaKey || event.ctrlKey) && !state.dialog) {
-    if (event.key.toLowerCase() === 'f') { event.preventDefault(); if (state.sidebar !== 'files') { state.sidebar = 'files'; render(); } $('#search').focus(); }
+    if (event.key.toLowerCase() === 'k') { event.preventDefault(); openDialog('palette'); }
+    else if (event.key.toLowerCase() === 'l') { event.preventDefault(); if (state.sidebar !== 'files') { state.sidebar = 'files'; render(); } openDialog('path', { side: state.activePane === 'remote' && !state.account ? 'local' : state.activePane }); }
+    else if (event.key.toLowerCase() === 'f') { event.preventDefault(); if (state.sidebar !== 'files') { state.sidebar = 'files'; render(); } $('#search').focus(); }
     else if (event.key.toLowerCase() === 'n') { event.preventDefault(); openDialog('connection'); }
     else if (event.key.toLowerCase() === 'r') { event.preventDefault(); Promise.all([load('remote'), load('local')]); }
     else if (event.key.toLowerCase() === 'a' && !editing) { event.preventDefault(); const side = state.activePane; state.selected[side] = new Set(visibleFiles(side).map(f => f.name)); renderPaneOnly(side); }

@@ -85,7 +85,7 @@ const targetUrl = process.env.TARGET_URL || 'http://127.0.0.1:5181';
     await page.evaluate(() => { localStorage.setItem('jsi-color-theme', 'invalid'); localStorage.setItem('jsi-theme', 'invalid'); });
     await page.reload();
     await page.locator('[data-pane="remote"] .file-row').first().waitFor();
-    assert.equal(await page.locator('html').getAttribute('data-color'), 'forest');
+    assert.equal(await page.locator('html').getAttribute('data-color'), 'aurora');
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
     console.log('PASS: appearance persists after reload; invalid saved choices use safe defaults');
     await page.getByRole('button', { name: 'Toggle grid view' }).click();

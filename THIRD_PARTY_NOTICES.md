@@ -2,6 +2,8 @@
 
 JUST SERVER SERVICE is created by Stefano Roman Guness, reusing the same author's JUST SERVER IT foundation. Dependencies retain their original licenses and copyright notices.
 
+Aurora 0.3.0 uses the user-supplied Just Server It artwork and requested creator spelling **Stefano Roman Gunness** for the new visible brand. No third-party image generator was used. The supplied original is retained; derived crops/icons are project-local.
+
 - **rclone** — Nick Craig-Wood and contributors, MIT. https://github.com/rclone/rclone. The complete license is included at `engine/<platform>-<arch>/COPYING` and with the packaged engine.
 - **Electron** — Electron contributors, MIT. https://github.com/electron/electron. Electron's runtime distribution includes Chromium/Node and associated license notices.
 - **Lucide** — Lucide contributors, ISC; portions derived from Feather icons (MIT). https://lucide.dev/license.

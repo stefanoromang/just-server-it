@@ -79,6 +79,13 @@ class Transfers {
     if (action === 'pause') this.paused = true;
     else if (action === 'resume') { this.paused = false; this.pump(); }
     else if (action === 'clear') this.jobs = this.jobs.filter(j => j.id === this.activeId || j.child || ['running', 'queued'].includes(j.state));
+    else if (action === 'cancel-waiting') { for (const job of this.jobs) if (job.state === 'queued') job.state = 'cancelled'; }
+    else if (action === 'prioritize') {
+      const index = this.jobs.findIndex(job => job.id === id && job.state === 'queued');
+      if (index < 0) throw new Error('Only waiting transfers can be moved to the front.');
+      const [job] = this.jobs.splice(index, 1);
+      this.jobs.unshift(job);
+    }
     else if (action === 'retry-failed') {
       for (const job of this.jobs) if (job.state === 'failed' && !job.child) { job.state = 'queued'; job.bytes = 0; job.error = null; }
       this.pump();

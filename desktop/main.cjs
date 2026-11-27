@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, Menu, clipboard } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs/promises');
@@ -40,7 +40,7 @@ async function route(method, payload) {
     case 'bootstrap': {
       let version = null;
       try { version = (await engine.run(['version'])).split('\n')[0]; } catch {}
-      return { providers, accounts: accounts.map(publicAccount), home: app.getPath('home'), localPath: testMode ? process.env.JSS_TEST_DATA : app.getPath('home'), platform: process.platform, secureStorage: vault.available(), vaultError, engine: version, transfers: queue.snapshot(), mounts: [...mounts.keys()], version: app.getVersion() };
+      return { providers, accounts: accounts.map(publicAccount), home: app.getPath('home'), localPath: testMode ? process.env.JSS_TEST_DATA : app.getPath('home'), quickPlaces: ['home', 'documents', 'downloads', 'desktop'].map(key => ({ name: key[0].toUpperCase() + key.slice(1), path: testMode ? process.env.JSS_TEST_DATA : app.getPath(key) })), platform: process.platform, secureStorage: vault.available(), vaultError, engine: version, transfers: queue.snapshot(), mounts: [...mounts.keys()], version: app.getVersion() };
     }
     case 'saveAccount': {
       const account = { ...validateAccount(payload), id: randomUUID() };
@@ -80,6 +80,16 @@ async function route(method, payload) {
       if (!name) throw new Error('Give your connection a name.');
       await saveAccounts(accounts.map(account => account.id === id ? { ...account, name } : account));
       return publicAccount(activeAccount(id));
+    }
+    case 'testConnection': {
+      const account = activeAccount(text(payload, 'account id', 100));
+      const start = Date.now();
+      const entries = await engine.list({ side: 'remote', path: '', accountId: account.id }, accounts);
+      return { items: entries.length, milliseconds: Date.now() - start, checkedAt: new Date().toISOString() };
+    }
+    case 'copyText': {
+      if (typeof payload !== 'string' || payload.length > 1024 * 1024 || payload.includes('\0')) throw new Error('Invalid clipboard text.');
+      clipboard.writeText(payload); return true;
     }
     case 'preview': return engine.preview(payload?.location, payload?.name, accounts);
     case 'exportActivity': {
@@ -219,7 +229,7 @@ app.whenReady().then(async () => {
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] }
   ]));
-  window = new BrowserWindow({ width: 1440, height: 940, minWidth: 960, minHeight: 660, title: 'JUST SERVER SERVICE', backgroundColor: '#f8f9f6', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  window = new BrowserWindow({ width: 1480, height: 960, minWidth: 960, minHeight: 660, title: 'JUST SERVER SERVICE', icon: path.join(__dirname, '../assets/brand/app-icon.png'), backgroundColor: '#11182b', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));

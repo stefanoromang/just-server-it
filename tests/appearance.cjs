@@ -5,9 +5,9 @@ module.exports = async function checkAppearance(page) {
   assert.ok(await page.getByRole('link', { name: 'JUST SERVER SERVICE workspace' }).isVisible());
   await page.getByRole('button', { name: 'Preferences', exact: true }).click();
   const colors = page.getByRole('combobox', { name: 'Color theme', exact: true });
-  assert.deepEqual(await colors.locator('option').allTextContents(), ['Forest', 'Ocean', 'Violet', 'Amber', 'Graphite']);
+  assert.deepEqual(await colors.locator('option').allTextContents(), ['Aurora', 'Forest', 'Ocean', 'Violet', 'Amber', 'Graphite']);
   const accents = new Set();
-  for (const color of ['forest', 'ocean', 'violet', 'amber', 'graphite']) {
+  for (const color of ['aurora', 'forest', 'ocean', 'violet', 'amber', 'graphite']) {
     await colors.selectOption(color);
     for (const mode of ['light', 'dark']) {
       await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(mode);
@@ -29,7 +29,7 @@ module.exports = async function checkAppearance(page) {
       if (mode === 'light') accents.add(result.accent);
     }
   }
-  assert.equal(accents.size, 5, 'Each color theme has a distinct accent');
+  assert.equal(accents.size, 6, 'Each color theme has a distinct accent');
   await colors.selectOption('ocean');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
@@ -38,5 +38,5 @@ module.exports = async function checkAppearance(page) {
   assert.equal(await colors.inputValue(), 'ocean');
   assert.equal(await page.getByRole('combobox', { name: 'Appearance', exact: true }).inputValue(), 'light');
   await page.keyboard.press('Escape');
-  console.log('PASS: exact app name, five distinct themes in both modes, text/button contrast, mode toggle preserves color');
+  console.log('PASS: stable app identity, six themes in both modes, text/button contrast, mode toggle preserves color');
 };

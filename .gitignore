@@ -5,3 +5,4 @@ release/
 engine/*/rclone
 engine/*/rclone.exe
 docs/*.png
+!docs/screenshots/
