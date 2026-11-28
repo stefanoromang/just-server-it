@@ -35,6 +35,10 @@ Fixtures replace only the desktop bridge in an isolated browser context. They ne
 - Headless `CI=true npm run test:ui` rerun: all four suites passed in local Chrome; final regression file includes destination-listing-account assertions. GitHub separately uses its installed bundled Chromium on Linux.
 - Production dependency audit: **0 reported vulnerabilities**.
 - Apple Silicon 0.3.1 package built; version, unchanged bundle identity and native icon checked. `codesign --verify --deep --strict` passed (local ad-hoc signature only). Previous 0.3.0 package preserved.
-- Hosted Linux Chromium/macOS CI results will be recorded when complete.
+- Hosted Linux bundled-Chromium workflow job: passed all four UI suites in both push and pull-request runs. Hosted macOS backend/build/audit/package job: passed in both runs. [Push verification](https://github.com/stefanoromang/just-server-it/actions/runs/46099148080) · [PR verification](https://github.com/stefanoromang/just-server-it/actions/runs/46099152249). These runs verified code commit `ade4c96`; this final record update changes documentation only.
+
+## Approved user-level installation
+
+The user explicitly approved installing the safety patch. The existing app was not running, so no active work was force-closed. Preserved the installed 0.3.0 bundle at `release/installed-backups/0.3.0-20261127-214927/JUST SERVER SERVICE.app`, installed 0.3.1 at `~/Applications/JUST SERVER SERVICE.app`, verified its version, unchanged bundle ID, deep/strict code signature and exact app archive equality with the tested build, then opened it. The installer did not read, replace or migrate account vaults/settings. Startup was requested; this is not a new claim of complete packaged Keychain/old-vault certification.
 
 Package output is versioned under `release/0.3.1/` to preserve finished 0.3.0 deliverables. macOS signing remains ad-hoc, not notarized. Packaged Keychain/old-vault, production providers, real mounting/recovery and Windows/Linux UI certification remain outside these five fixes.
