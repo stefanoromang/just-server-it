@@ -1,4 +1,15 @@
-# Just Server It — Aurora 0.3.1 · review safety fixes
+# Just Server It — Aurora 0.3.2 · the story behind it
+
+- Replace the playful creator story with a more inspirational, proactive, professional three-step narrative: Reclaim your focus → Move with confidence → Build on your terms.
+- Add the exact heading “The story behind it” and subtitle “Why Stefano Roman Gunness built Just Server It, in 3 steps.” in the app and README.
+- Add a clear “Connect your storage” action after the in-app story. No fabricated quotes, personal anecdotes or guaranteed outcomes.
+- Keep app and README paragraphs aligned with a browser assertion; verify the action opens the existing connection dialog and the section fits at desktop, tablet and phone widths.
+- Store the new screenshot separately as `docs/screenshots/creator-story-0.3.2.png`; preserve the previous published gallery.
+- Build into `release/0.3.2/` without overwriting the previous finished package. No changes to transfer, credential or account-storage logic.
+
+---
+
+# Previous: Just Server It — Aurora 0.3.1 · review safety fixes
 
 - Prevent stale file rows from targeting a newly selected folder while listing is in flight. File actions and drags retain their source listing location.
 - Bind external drops to the original destination before asynchronous preparation. Transfer review names the connection and root/path rather than showing an ambiguous `/` alone.

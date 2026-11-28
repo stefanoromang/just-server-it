@@ -1,6 +1,6 @@
 {
   "name": "just-server-service",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Private server and cloud file transfers in one desktop workspace.",
   "author": "Stefano Roman Gunness",
   "private": true,
@@ -36,7 +36,7 @@
     "productName": "JUST SERVER SERVICE",
     "executableName": "JUST SERVER SERVICE",
     "copyright": "Copyright © 2026 Stefano Roman Gunness",
-    "directories": { "output": "release/0.3.1" },
+    "directories": { "output": "release/0.3.2" },
     "files": ["dist/**/*", "desktop/**/*", "assets/brand/logo.png", "assets/brand/app-icon.png", "package.json"],
     "extraResources": [{ "from": "engine/${os}-${arch}", "to": "engine", "filter": ["rclone*", "COPYING", "manifest.json"] }],
     "mac": { "category": "public.app-category.utilities", "identity": null, "icon": "assets/brand/app.icns" }

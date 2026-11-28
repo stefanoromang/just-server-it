@@ -18,7 +18,7 @@ export const demoApi = {
   async invoke(method, payload) {
     try {
       let data;
-      if (method === 'bootstrap') data = { providers: demoProviders, accounts: structuredClone(accounts), home: '/Users/stefano', localPath: '/Users/stefano', quickPlaces: [{ name: 'Home', path: '/Users/stefano' }, { name: 'Documents', path: '/Users/stefano/Documents' }, { name: 'Downloads', path: '/Users/stefano/Downloads' }, { name: 'Desktop', path: '/Users/stefano/Desktop' }], platform: 'darwin', secureStorage: false, engine: 'Interactive preview', transfers: { jobs: structuredClone(jobs), paused }, mounts: [], version: '0.3.1' };
+      if (method === 'bootstrap') data = { providers: demoProviders, accounts: structuredClone(accounts), home: '/Users/stefano', localPath: '/Users/stefano', quickPlaces: [{ name: 'Home', path: '/Users/stefano' }, { name: 'Documents', path: '/Users/stefano/Documents' }, { name: 'Downloads', path: '/Users/stefano/Downloads' }, { name: 'Desktop', path: '/Users/stefano/Desktop' }], platform: 'darwin', secureStorage: false, engine: 'Interactive preview', transfers: { jobs: structuredClone(jobs), paused }, mounts: [], version: '0.3.2' };
       else if (method === 'copyText') { await navigator.clipboard.writeText(payload); data = true; }
       else if (method === 'testConnection') data = { items: remoteFiles.length, milliseconds: 0, checkedAt: new Date().toISOString() };
       else if (method === 'connect') { data = accounts.find(a => a.id === payload); if (!data) throw new Error('The bookmark’s connection is unavailable. Add that connection again.'); }

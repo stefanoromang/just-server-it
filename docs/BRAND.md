@@ -23,4 +23,4 @@ Helpful, plain, lightly playful. “Your storage, in orbit.” Not “revolution
 
 Visible logo/brand: **Just Server It**. Creator copy uses the spelling requested for this edition: **Stefano Roman Gunness**. Existing bundle ID, application data path and Keychain service remain **JUST SERVER SERVICE**; no silent migration from the distinct older JUST SERVER IT product is attempted.
 
-Creator story: The Tangle → The Bridge → The Promise. This is a product-purpose narrative, not biographical evidence or a direct quote.
+Creator story: **Reclaim your focus → Move with confidence → Build on your terms**. Inspirational, proactive, professional and modern: lead with the value of focused work, connect that value to concrete workflows, then invite the user to connect their own storage. This is a product-purpose narrative, not biographical evidence or a direct quote. Do not invent founder anecdotes, testimonials, guaranteed productivity gains or security claims.

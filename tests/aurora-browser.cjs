@@ -82,6 +82,15 @@ const assert = require('node:assert/strict');
     await page.getByRole('button', { name: 'Why we built it', exact: true }).click();
     assert.equal(await page.locator('.story-steps article').count(), 3);
     assert.match(await page.locator('.creator-story').textContent(), /Stefano Roman Gunness/);
+    await page.getByRole('heading', { name: 'The story behind it', exact: true }).waitFor();
+    assert.equal(await page.locator('.workspace-heading p').textContent(), 'Why Stefano Roman Gunness built Just Server It, in 3 steps.');
+    const readme = require('node:fs').readFileSync(require('node:path').join(__dirname, '../README.md'), 'utf8');
+    const storyCopy = await page.locator('.story-steps article').evaluateAll(articles => articles.map(article => ({ heading: article.querySelector('h3').textContent, paragraph: article.querySelector('p').textContent })));
+    assert.deepEqual(storyCopy.map(step => step.heading), ['Make room for what matters.', 'Turn complexity into a clear next step.', 'Keep control. Create what comes next.']);
+    for (const { heading, paragraph } of storyCopy) { assert.ok(readme.includes(heading), `README missing story heading: ${heading}`); assert.ok(readme.includes(paragraph), 'App and README story text differ'); }
+    await page.locator('.story-start').getByRole('button', { name: 'Connect your storage', exact: true }).click();
+    await page.getByRole('heading', { name: 'Add a connection', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
     await page.reload();
     assert.equal(await page.locator('html').getAttribute('data-density'), 'compact');
     assert.equal(await page.locator('html').getAttribute('data-large-text'), 'true');

@@ -4,7 +4,7 @@
 
 <h1 align="center">Just Server It</h1>
 <p align="center"><strong>Your storage, in orbit. Your files, still yours.</strong><br>Servers. Clouds. Your computer. Finally on speaking terms.</p>
-<p align="center">Aurora edition · <strong>0.3.1</strong> · Created by <strong>Stefano Roman Gunness</strong></p>
+<p align="center">Aurora edition · <strong>0.3.2</strong> · Created by <strong>Stefano Roman Gunness</strong></p>
 
 ---
 
@@ -16,9 +16,9 @@ The new **Aurora** look follows the supplied server-and-cloud artwork: midnight 
 
 > **A real app, honestly labeled.** This is a development release with real file operations—not a promise of complete Cyberduck/Mountain Duck parity. The browser preview and screenshots use **sample data**, not connected production accounts.
 
-**0.3.1 safety update:** fixes wrong-folder actions during slow navigation, preserves the original server for external drops, escapes HTML-like folder names, and keeps both comparison panes current. Eight targeted regressions join the browser suites in CI. [Fix details and checks](docs/VERIFICATION-0.3.1.md). The gallery shows the unchanged Aurora 0.3.0 visual design, not a fresh 0.3.1 capture.
+**0.3.2 story update:** a more inspirational, professional three-step narrative in the app and README, with a clear invitation to connect your storage. The 0.3.1 safety fixes remain included: listing-bound file actions, original drop destinations, escaped paths and synchronized comparison panes. [Safety verification](docs/VERIFICATION-0.3.1.md) · [Story verification](docs/VERIFICATION-0.3.2.md). The workspace gallery retains the Aurora 0.3.0 captures; the creator-story image is a fresh 0.3.2 capture.
 
-**Explore:** [What it does](#what-exactly-is-just-server-it) · [Creator story](#why-stefano-built-it--in-three-cheerful-steps) · [20 new features](#20-new-ways-to-get-out-of-your-own-way) · [Storage services](#bring-your-own-storage) · [Setup](#run-it) · [Privacy](#what-stays-on-your-computer) · [FAQ](#a-few-fair-questions)
+**Explore:** [What it does](#what-exactly-is-just-server-it) · [The story behind it](#the-story-behind-it) · [20 new features](#20-new-ways-to-get-out-of-your-own-way) · [Storage services](#bring-your-own-storage) · [Setup](#run-it) · [Privacy](#what-stays-on-your-computer) · [FAQ](#a-few-fair-questions)
 
 ## What exactly is Just Server It?
 
@@ -48,20 +48,30 @@ It is **not a hosted storage service, interactive SSH terminal, backup scheduler
 
 ![Aurora dark workspace with remote and local file panes](docs/screenshots/workspace-dark.png)
 
-## Why Stefano built it — in three cheerful steps
+## The story behind it
 
-### 01 · The tangle: files everywhere. Patience, not so much.
-A server here. A cloud there. Another window asking where that one file went. The idea was simple: scattered storage deserved a proper meeting place.
+**Why Stefano Roman Gunness built Just Server It, in 3 steps.**
 
-### 02 · The bridge: make “over there” feel right here.
-Put local and remote files side by side. Make Upload and Download unmistakable. Let people review the copy before their files leave the station.
+### 01 · Reclaim your focus
+**Make room for what matters.**
 
-### 03 · The promise: less fiddling. More “done.”
-Keep credentials local, originals intact, and useful tools close at hand. Serious about files. Cheerfully allergic to unnecessary fuss.
+Your best work starts with clarity. Just Server It was built around a simple idea: managing files across servers, clouds, and your computer should support your momentum, not interrupt it. Bring both sides into one workspace and give your next idea more of your attention.
 
-*A playful explanation of the product’s purpose—not an invented personal anecdote or attributed quote.*
+### 02 · Move with confidence
+**Turn complexity into a clear next step.**
 
-![The in-app three-step creator story](docs/screenshots/creator-story.png)
+Progress is easier when you can see the way forward. Browse side by side, choose your direction, and review each transfer before you copy. The goal is not to hide the details that matter. It is to make them understandable, so you can act with purpose.
+
+### 03 · Build on your terms
+**Keep control. Create what comes next.**
+
+Modern tools should work around your choices. Connect the storage you use, keep saved credentials protected on your computer, and shape a workspace that fits the way you work. That is the purpose behind Stefano's vision for Just Server It: less friction between your ideas and your next step.
+
+**Your next project deserves a clearer starting point.** Connect your own storage. Explore your files. [Take the next step with Just Server It](#run-it).
+
+*Created by Stefano Roman Gunness. A statement of the product's purpose and direction, not an attributed quote or biographical account.*
+
+![The updated in-app three-step creator story](docs/screenshots/creator-story-0.3.2.png)
 
 ## 20 new ways to get out of your own way
 
@@ -102,7 +112,7 @@ Still aboard: transfer review, conflict protection, back/forward history, bookma
 ### Less menu hunting
 ![Searchable quick-actions palette](docs/screenshots/quick-actions.png)
 
-All five images are actual UI captures from the clearly labeled sample-data preview. Rebuild them with `npm run screenshots` while the preview server is running.
+All images are actual UI captures from the clearly labeled sample-data preview. The original five-image gallery is preserved alongside the new versioned story screenshot. Rebuild a gallery with `npm run screenshots` while the preview server is running.
 
 The capture script refuses to overwrite an existing gallery. For a new set, use `JSS_SCREENSHOT_DIR=docs/screenshots-next npm run screenshots` and review it before replacing published images.
 </details>
@@ -199,7 +209,7 @@ npm run dev          # sample-data preview at http://127.0.0.1:5181
 npm run dist:mac     # Apple Silicon app on this host, locally ad-hoc signed
 ```
 
-Package: `release/0.3.1/mac-arm64/JUST SERVER SERVICE.app` on Apple Silicon. Open directly or install a new copy with `sh scripts/install-user.command`; the installer refuses to overwrite an existing app. Packaging never silently replaces an installed version. A local package path is not a promise that a downloadable GitHub Release exists.
+Package: `release/0.3.2/mac-arm64/JUST SERVER SERVICE.app` on Apple Silicon. Open directly or install a new copy with `sh scripts/install-user.command`; the installer refuses to overwrite an existing app. Packaging never silently replaces an installed version. A local package path is not a promise that a downloadable GitHub Release exists.
 
 ### Before the first connection
 
