@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, Menu, clipboard } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs/promises');
@@ -10,19 +10,22 @@ const { Vault } = require('./vault.cjs');
 const { Transfers } = require('./transfers.cjs');
 const { providers } = require('./providers.cjs');
 const { importProfile } = require('./profiles.cjs');
-const { Updater } = require('./updater.cjs');
+const { activityReport } = require('./activity.cjs');
 const { text, validateAccount, publicAccount, localPath, remotePath } = require('./core.cjs');
 
-if (process.env.JSI_TEST_DATA) app.setPath('userData', process.env.JSI_TEST_DATA);
-app.setName('JUST SERVER IT');
-let window, vault, engine, queue, updater, accounts = [], vaultError = null, changingFile = false, pendingTransfers = 0;
+// A separate identity keeps the original app's accounts and Keychain entry untouched.
+app.setPath('userData', process.env.JSS_TEST_DATA || path.join(app.getPath('appData'), 'JUST SERVER SERVICE'));
+// Electron initializes Keychain/Secret Service using this name before ready.
+app.setName('JUST SERVER SERVICE');
+let window, vault, engine, queue, accounts = [], vaultError = null, changingFile = false, pendingTransfers = 0;
+let accountChanges = Promise.resolve();
 const exec = promisify(execFile);
 const pendingHosts = new Map();
 const mounts = new Map();
 const dataDirectory = () => app.getPath('userData');
 const platformName = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux';
 const binary = path.join(app.isPackaged ? path.join(process.resourcesPath, 'engine') : path.join(__dirname, '..', 'engine', `${platformName}-${process.arch}`), process.platform === 'win32' ? 'rclone.exe' : 'rclone');
-const testMode = Boolean(process.env.JSI_TEST_DATA);
+const testMode = Boolean(process.env.JSS_TEST_DATA);
 
 async function saveAccounts(next) {
   if (vaultError) throw new Error(vaultError);
@@ -30,14 +33,14 @@ async function saveAccounts(next) {
   accounts = next;
 }
 function activeAccount(id) { const account = accounts.find(a => a.id === id); if (!account) throw new Error('Connection not found.'); return account; }
-function activeTransfers(id) { return queue.jobs.some(j => ['queued', 'running'].includes(j.state) && (j.source.accountId === id || j.destination.accountId === id)); }
+function activeTransfers(id) { return queue.running || pendingTransfers || queue.jobs.some(j => (j.child || ['queued', 'running'].includes(j.state)) && (j.source.accountId === id || j.destination.accountId === id)); }
 
 async function route(method, payload) {
   switch (method) {
     case 'bootstrap': {
       let version = null;
       try { version = (await engine.run(['version'])).split('\n')[0]; } catch {}
-      return { providers, accounts: accounts.map(publicAccount), home: app.getPath('home'), localPath: testMode ? process.env.JSI_TEST_DATA : app.getPath('home'), platform: process.platform, secureStorage: vault.available(), vaultError, engine: version, transfers: queue.snapshot(), mounts: [...mounts.keys()], updates: updater?.state || null, version: app.getVersion() };
+      return { providers, accounts: accounts.map(publicAccount), home: app.getPath('home'), localPath: testMode ? process.env.JSS_TEST_DATA : app.getPath('home'), quickPlaces: ['home', 'documents', 'downloads', 'desktop'].map(key => ({ name: key[0].toUpperCase() + key.slice(1), path: testMode ? process.env.JSS_TEST_DATA : app.getPath(key) })), platform: process.platform, secureStorage: vault.available(), vaultError, engine: version, transfers: queue.snapshot(), mounts: [...mounts.keys()], version: app.getVersion() };
     }
     case 'saveAccount': {
       const account = { ...validateAccount(payload), id: randomUUID() };
@@ -70,6 +73,32 @@ async function route(method, payload) {
       await fs.rm(path.join(dataDirectory(), 'oauth', `${id}.conf`), { force: true });
       return true;
     }
+    case 'renameAccount': {
+      const id = text(payload?.id, 'account id', 100);
+      activeAccount(id);
+      const name = text(payload?.name, 'connection name', 80).trim();
+      if (!name) throw new Error('Give your connection a name.');
+      await saveAccounts(accounts.map(account => account.id === id ? { ...account, name } : account));
+      return publicAccount(activeAccount(id));
+    }
+    case 'testConnection': {
+      const account = activeAccount(text(payload, 'account id', 100));
+      const start = Date.now();
+      const entries = await engine.list({ side: 'remote', path: '', accountId: account.id }, accounts);
+      return { items: entries.length, milliseconds: Date.now() - start, checkedAt: new Date().toISOString() };
+    }
+    case 'copyText': {
+      if (typeof payload !== 'string' || payload.length > 1024 * 1024 || payload.includes('\0')) throw new Error('Invalid clipboard text.');
+      clipboard.writeText(payload); return true;
+    }
+    case 'preview': return engine.preview(payload?.location, payload?.name, accounts);
+    case 'exportActivity': {
+      const report = activityReport(queue.snapshot().jobs, app.getVersion());
+      const result = await dialog.showSaveDialog(window, { title: 'Export session activity', defaultPath: 'JUST-SERVER-SERVICE-activity.json', filters: [{ name: 'JSON report', extensions: ['json'] }] });
+      if (result.canceled || !result.filePath) return null;
+      await fs.writeFile(result.filePath, report, { mode: 0o600 });
+      return true;
+    }
     case 'list': return engine.list(payload, accounts);
     case 'chooseFolder': {
       const result = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'], title: 'Choose a local folder' });
@@ -85,7 +114,7 @@ async function route(method, payload) {
     case 'mkdir': return engine.mkdir(payload.location, payload.name, accounts);
     case 'rename':
     case 'delete': {
-      if (changingFile || pendingTransfers || queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) throw new Error('Finish transfers and unmount drives before renaming or deleting items.');
+      if (changingFile || pendingTransfers || queue.running || queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) throw new Error('Finish transfers and unmount drives before renaming or deleting items.');
       changingFile = true;
       try { return await engine.changeFile(method, payload?.location, payload?.name, payload?.newName, accounts); }
       finally { changingFile = false; }
@@ -160,7 +189,7 @@ async function route(method, payload) {
         child.once('close', () => { clearTimeout(timer); reject(new Error(engine.safeError(error, account) + '\nMounting requires macFUSE on macOS, WinFsp on Windows, or FUSE3 on Debian.')); });
       });
       mounts.set(account.id, { child, path: mountPath });
-      child.once('close', () => mounts.delete(account.id));
+      child.once('close', () => { mounts.delete(account.id); if (window && !window.isDestroyed()) window.webContents.send('mounts', [...mounts.keys()]); });
       return { path: mountPath, message: 'Mount process started. Check your file manager before using the volume.' };
     }
     case 'unmount': {
@@ -172,26 +201,27 @@ async function route(method, payload) {
       return true;
     }
     case 'help': await shell.openExternal('https://rclone.org/docs/'); return true;
-    case 'checkUpdates': return updater.check();
-    case 'installUpdate': {
-      if (!updater.pending) throw new Error('No verified update is ready to install.');
-      if (!updater.idle()) throw new Error('Finish transfers and unmount drives before updating.');
-      setImmediate(() => app.quit()); return true;
-    }
     default: throw new Error('Unknown operation.');
   }
 }
 
 app.whenReady().then(async () => {
+  app.setName('JUST SERVER SERVICE');
   vault = new Vault(dataDirectory(), safeStorage);
   try { accounts = await vault.load(); } catch (error) { vaultError = error.message; }
   engine = new Engine(binary, dataDirectory());
   queue = new Transfers(engine, () => accounts, data => { if (window && !window.isDestroyed()) window.webContents.send('transfers', data); });
-  updater = new Updater(app, () => !changingFile && !queue.jobs.some(j => ['running', 'queued'].includes(j.state)) && !mounts.size, data => { if (window && !window.isDestroyed()) window.webContents.send('updates', data); });
-  if (!testMode) await updater.load();
   ipcMain.handle('server-it', async (event, method, payload) => {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('Untrusted app window.');
-    try { return { ok: true, data: await route(text(method, 'operation', 40), payload) }; }
+    try {
+      text(method, 'operation', 40);
+      if (['saveAccount', 'connect', 'renameAccount', 'removeAccount'].includes(method)) {
+        const work = accountChanges.catch(() => {}).then(() => route(method, payload));
+        accountChanges = work;
+        return { ok: true, data: await work };
+      }
+      return { ok: true, data: await route(method, payload) };
+    }
     catch (error) { return { ok: false, error: error.message }; }
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -199,27 +229,20 @@ app.whenReady().then(async () => {
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] }
   ]));
-  window = new BrowserWindow({ width: 1440, height: 940, minWidth: 960, minHeight: 660, title: 'JUST SERVER IT', backgroundColor: '#f8f9f6', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  window = new BrowserWindow({ width: 1480, height: 960, minWidth: 960, minHeight: 660, title: 'JUST SERVER SERVICE', icon: path.join(__dirname, '../assets/brand/app-icon.png'), backgroundColor: '#11182b', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));
   await window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   window.on('close', event => {
-    if (changingFile || queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) {
+      if (changingFile || pendingTransfers || queue.running || queue.jobs.some(j => ['queued', 'running'].includes(j.state)) || mounts.size) {
       const choice = dialog.showMessageBoxSync(window, { type: 'warning', title: 'Work is still in progress', message: 'File changes, transfers or mounted drives are still active.', detail: 'Keep the app open to finish work and unmount drives safely. Closing may interrupt file changes, uploads or pending writes.', buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 });
       if (choice === 0) event.preventDefault();
     }
   });
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', event => {
-  if (updater?.pending && !updater.installing && updater.idle()) {
-    event.preventDefault();
-    updater.install().then(() => app.quit()).catch(error => { updater.installing = false; updater.pending = null; updater.emit('error', `Automatic install blocked: ${error.message}`); dialog.showErrorBox('Update could not be installed', `${error.message}\nThe current app has not been replaced.`); });
-  }
-});
 app.on('will-quit', () => {
-  updater?.stop();
   engine?.stop();
   for (const account of accounts.filter(a => !a.remember && a.engineKey)) {
     try { require('node:fs').rmSync(path.join(dataDirectory(), 'oauth', `${account.id}.conf`), { force: true }); } catch {}

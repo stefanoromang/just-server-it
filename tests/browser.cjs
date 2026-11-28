@@ -2,10 +2,10 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const targetUrl = process.env.TARGET_URL || 'http://127.0.0.1:5173';
+const targetUrl = process.env.TARGET_URL || 'http://127.0.0.1:5181';
 
 (async () => {
-  const browser = await chromium.launch({ headless: false, channel: 'chrome' });
+  const browser = await chromium.launch({ headless: process.env.CI === 'true', channel: process.env.PW_CHANNEL || 'chrome' });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1020 }, deviceScaleFactor: 1 });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -24,6 +24,7 @@ const targetUrl = process.env.TARGET_URL || 'http://127.0.0.1:5173';
     const source = page.locator('[data-pane="local"] [data-file="Launch checklist.md"]');
     const destination = page.locator('[data-pane="remote"] [data-drop="remote"]');
     await source.dragTo(destination);
+    await page.getByRole('button', { name: 'Copy 1 item', exact: true }).click();
     await page.locator('.job-status.completed').waitFor();
     await page.locator('[data-pane="remote"]').getByRole('button', { name: 'Launch checklist.md', exact: true }).waitFor();
     console.log('PASS 6: actual browser drag gesture creates a transfer and updates destination');
@@ -65,29 +66,44 @@ const targetUrl = process.env.TARGET_URL || 'http://127.0.0.1:5173';
     await page.getByRole('button', { name: 'Toggle grid view' }).click();
     console.log('PASS: rename, validation, confirmed delete and cancellation in both panes; folder actions in grid view');
     await page.getByRole('button', { name: 'New connection', exact: true }).click();
-    await page.getByRole('heading', { name: 'Make yourself connected.' }).waitFor();
+    await page.getByRole('heading', { name: 'Add a connection' }).waitFor();
     assert.equal(await page.locator('.provider-option').count(), 14);
     await page.getByRole('button', { name: 'Test & connect' }).isDisabled().then(value => assert.ok(value));
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.modal').count(), 0);
     await page.getByRole('button', { name: 'Help & shortcuts' }).click();
-    await page.getByRole('heading', { name: 'A few things worth knowing.' }).waitFor();
+    await page.getByRole('heading', { name: 'Help & shortcuts' }).waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Switch to dark mode' }).click();
     await page.screenshot({ path: path.join(process.env.JSI_SCREENSHOT_DIR || path.join(process.cwd(), 'docs'), 'workspace-dark.png'), fullPage: true });
     await page.getByRole('button', { name: 'Switch to light mode' }).click();
+    await require('./appearance.cjs')(page);
+    await page.reload();
+    await page.locator('[data-pane="remote"] .file-row').first().waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-color'), 'ocean');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    await page.evaluate(() => { localStorage.setItem('jsi-color-theme', 'invalid'); localStorage.setItem('jsi-theme', 'invalid'); });
+    await page.reload();
+    await page.locator('[data-pane="remote"] .file-row').first().waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-color'), 'aurora');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    console.log('PASS: appearance persists after reload; invalid saved choices use safe defaults');
     await page.getByRole('button', { name: 'Toggle grid view' }).click();
     assert.equal(await page.locator('.grid-view').count(), 2);
     await page.getByRole('button', { name: 'Toggle grid view' }).click();
-    for (const width of [1440, 1024, 768, 390]) {
+    for (const width of [1440, 1024, 768, 390, 375]) {
       await page.setViewportSize({ width, height: 1000 });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Horizontal overflow at ${width}px`);
       const buttons = await page.locator('button').evaluateAll(elements => elements.filter(el => !el.textContent.trim() && !el.getAttribute('aria-label')).length);
       assert.equal(buttons, 0, 'All icon controls have accessible names');
     }
+    await page.getByRole('button', { name: 'Preferences', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Color theme' }).selectOption('violet');
+    assert.equal(await page.locator('.modal').evaluate(el => el.scrollWidth > el.clientWidth), false, 'Preferences fit the small viewport');
+    await page.keyboard.press('Escape');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    console.log('PASS 6: grid/list view, light/dark modes, keyboard dismissal, reduced motion, 4 responsive widths');
+    console.log('PASS 6: grid/list view, light/dark modes, keyboard dismissal, reduced motion, 5 responsive widths');
     assert.deepEqual(errors, []);
     console.log('PASS 6: no renderer exceptions');
   } finally { await browser.close(); }

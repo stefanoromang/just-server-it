@@ -1,0 +1,38 @@
+name: Verify JUST SERVER SERVICE
+on:
+  push:
+    branches: [main, feature/just-server-service-0.2.0]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  browser-workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      PW_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:engine
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev
+      - run: npm run dist:mac

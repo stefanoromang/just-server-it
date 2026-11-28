@@ -1,11 +1,11 @@
 #!/bin/sh
 set -eu
-HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-DEST="$HOME/Applications/JUST SERVER IT.app"
-test "$(id -u)" -ne 0 || { echo 'Run this as your normal user, not root.'; exit 1; }
-test -d "$HERE/JUST SERVER IT.app" || { echo 'Place this script next to JUST SERVER IT.app, extracted from the Mac ZIP.'; exit 1; }
-test ! -e "$DEST" || { echo 'An app is already installed. Use its built-in updater; this installer will not overwrite it.'; exit 1; }
+cd "$(dirname "$0")/.."
+SOURCE="$PWD/release/0.3.2/mac-arm64/JUST SERVER SERVICE.app"
+DEST="$HOME/Applications/JUST SERVER SERVICE.app"
+test -d "$SOURCE" || { echo 'Build the Apple Silicon app with npm run dist:mac first.'; exit 1; }
+test ! -e "$DEST" || { echo 'An installed app already exists. Close it and back it up before replacing it.'; exit 1; }
 mkdir -p "$HOME/Applications"
-/usr/bin/ditto "$HERE/JUST SERVER IT.app" "$DEST"
-/usr/bin/open "$DEST"
-echo "Installed for your user only: $DEST"
+/usr/bin/ditto "$SOURCE" "$DEST"
+/usr/bin/codesign --verify --deep --strict "$DEST"
+echo "Installed for your user: $DEST"

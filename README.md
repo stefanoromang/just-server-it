@@ -1,38 +1,200 @@
-# JUST SERVER IT
+<p align="center">
+  <img src="assets/brand/app-icon.png" width="160" alt="Just Server It — a server connected to a glowing cloud" />
+</p>
 
-**Created by Stefano Roman Guness.** A private desktop file workspace: remote storage on the left, local files on the right.
+<h1 align="center">Just Server It</h1>
+<p align="center"><strong>Your storage, in orbit. Your files, still yours.</strong><br>Servers. Clouds. Your computer. Finally on speaking terms.</p>
+<p align="center">Aurora edition · <strong>0.3.2</strong> · Created by <strong>Stefano Roman Gunness</strong></p>
 
-This is a working **0.1.x development release**, not a finished Cyberduck/Mountain Duck replacement. It has real filesystem and network transfers, not just a UI mockup. No service credentials were available for production-cloud testing.
+---
 
-**Repository:** https://github.com/stefanoromang/just-server-it · **Downloads:** https://github.com/stefanoromang/just-server-it/releases
+## Less “where did I put it?” More “there it is.”
 
-## Install for your user only
+Just Server It brings remote and local files into one two-pane desktop workspace. Connect your own storage, see both sides, review the trip, and copy. No relay account. No mysterious middleman. No need to give your folders a motivational speech.
 
-- **Windows:** the NSIS `.exe` installs under the current user's profile. `perMachine: false` and `allowElevation: false` prevent an administrator-level installation.
-- **Mac:** extract the appropriate ZIP and put `JUST SERVER IT.app` in `~/Applications`, not `/Applications`. The optional `scripts/install-user.command` copies the app there and refuses to overwrite an existing installation. No sudo is used.
-- **Debian/Linux:** use the AppImage in your home directory. `sh scripts/install-user-linux.sh /path/to/download.AppImage` installs it in `~/.local/opt/just-server-it` with a per-user desktop entry. A `.deb` is intentionally not supplied because conventional Debian package installation is machine-wide.
+The new **Aurora** look follows the supplied server-and-cloud artwork: midnight navy, cool cyan, a hint of violet, and warm amber. Clear labels do the heavy lifting; the glow just gets to look nice.
 
-No background service, root daemon, administrator auto-start task or driver installer is created. Filesystem mounting still depends on separately installed macFUSE/WinFsp/FUSE3, which may itself require an administrator; ordinary browsing/transfers do not.
+> **A real app, honestly labeled.** This is a development release with real file operations—not a promise of complete Cyberduck/Mountain Duck parity. The browser preview and screenshots use **sample data**, not connected production accounts.
 
-## Automatic updates — twice weekly
+**0.3.2 story update:** a more inspirational, professional three-step narrative in the app and README, with a clear invitation to connect your storage. The 0.3.1 safety fixes remain included: listing-bound file actions, original drop destinations, escaped paths and synchronized comparison panes. [Safety verification](docs/VERIFICATION-0.3.1.md) · [Story verification](docs/VERIFICATION-0.3.2.md). The workspace gallery retains the Aurora 0.3.0 captures; the creator-story image is a fresh 0.3.2 capture.
 
-Installed builds check the official GitHub repository every **Monday and Thursday (UTC)** while open and catch up on launch for a missed slot. Nothing runs after the app closes. Preferences has **Check now** and, when ready, **Restart & update**.
+**Explore:** [What it does](#what-exactly-is-just-server-it) · [The story behind it](#the-story-behind-it) · [20 new features](#20-new-ways-to-get-out-of-your-own-way) · [Storage services](#bring-your-own-storage) · [Setup](#run-it) · [Privacy](#what-stays-on-your-computer) · [FAQ](#a-few-fair-questions)
 
-Newer releases are downloaded automatically, validated against an **Ed25519-signed manifest** and each asset's SHA-256, then applied on the next safe quit/restart. Active transfers and mounted drives block replacement. The app never elevates privileges and refuses automatic updates from a system-level location. Move the Mac app into `~/Applications` or the Linux AppImage inside your home folder if needed.
+## What exactly is Just Server It?
 
-The public verification key ships in `desktop/update-public-key.pem`. The private release key is stored only as the repository's `JSI_RELEASE_SIGNING_KEY` Actions secret, with an OS-encrypted recovery copy in the developer's app-data folder. It is **not** committed. Preserve that recovery file; losing the key breaks the update trust chain. Apple/Windows platform signing is separate and not configured in this development release.
+**Just Server It is a desktop file manager and transfer workspace for your own servers, cloud accounts, and local folders.** It combines a remote browser, local browser, connection manager, saved-folder shortcuts, text viewer, and transfer queue in one application. Electron supplies the desktop interface; a project-local rclone engine performs protocol operations.
 
-Publish a new version by updating `package.json`, keeping the lockfile aligned, and pushing a matching `vX.Y.Z` tag. The native-OS workflow tests, builds Mac arm64/x64, Windows x64 and Linux x64, signs their manifest and publishes one release only after all build jobs succeed. A failed or unsigned pipeline does not publish a usable automatic update. The schedule looks for new **published app releases**; it does not remotely rebuild arbitrary source changes or update rclone independently.
+Think of it as a friendly control room for files you already own—not another place you must upload everything before you can get started.
 
-## Open the app
+### Who is it for?
 
-On this Mac, open `release/mac-arm64/JUST SERVER IT.app` after packaging, or run:
+- **Developers and server owners** moving project files over SFTP or reviewing small configuration files without opening a terminal.
+- **Designers and creative teams** copying assets between a workstation and shared storage, with both locations visible.
+- **People with several storage accounts** who want named connections, pins, bookmarks, and one consistent set of controls.
+- **Anyone who prefers a visual workflow**: select → review → copy, with progress and recoverable failures instead of command memorization.
+
+It is **not a hosted storage service, interactive SSH terminal, backup scheduler, or automatic synchronization system**. “Server” in the name means connecting to storage; the app does not deploy or administer servers.
+
+### The workspace, section by section
+
+| Section | What you can actually do |
+|---|---|
+| **Files** | Browse local/remote folders, navigate back/forward, sort each pane, search/filter visible listings, compare names/types/sizes, create folders, inspect items, rename, confirm deletion, and review transfers. |
+| **Connections** | Search saved accounts, pin favorites, test root-folder access, browse files, rename the connection label, or remove its stored credentials. |
+| **Bookmarks** | Save and reopen up to 100 local/remote folder locations; search or rename shortcuts without changing the underlying folders. |
+| **Transfers** | Follow this session’s queue, filter filenames/statuses, pause waiting work, cancel/retry jobs, prioritize a waiting copy, and export a limited activity report. |
+| **Why we built it** | Read the three-step product story, with the same server-and-cloud artwork used by the app icon. |
+| **Preferences & Help** | Choose six color themes, light/dark appearance, density, larger text, and hidden-file visibility; find shortcuts, security explanations, and workflow guidance. |
+
+![Aurora dark workspace with remote and local file panes](docs/screenshots/workspace-dark.png)
+
+## The story behind it
+
+**Why Stefano Roman Gunness built Just Server It, in 3 steps.**
+
+### 01 · Reclaim your focus
+**Make room for what matters.**
+
+Your best work starts with clarity. Just Server It was built around a simple idea: managing files across servers, clouds, and your computer should support your momentum, not interrupt it. Bring both sides into one workspace and give your next idea more of your attention.
+
+### 02 · Move with confidence
+**Turn complexity into a clear next step.**
+
+Progress is easier when you can see the way forward. Browse side by side, choose your direction, and review each transfer before you copy. The goal is not to hide the details that matter. It is to make them understandable, so you can act with purpose.
+
+### 03 · Build on your terms
+**Keep control. Create what comes next.**
+
+Modern tools should work around your choices. Connect the storage you use, keep saved credentials protected on your computer, and shape a workspace that fits the way you work. That is the purpose behind Stefano's vision for Just Server It: less friction between your ideas and your next step.
+
+**Your next project deserves a clearer starting point.** Connect your own storage. Explore your files. [Take the next step with Just Server It](#run-it).
+
+*Created by Stefano Roman Gunness. A statement of the product's purpose and direction, not an attributed quote or biographical account.*
+
+![The updated in-app three-step creator story](docs/screenshots/creator-story-0.3.2.png)
+
+## 20 new ways to get out of your own way
+
+| # | New feature | The useful bit |
+|---|---|---|
+| 1 | **Quick-actions palette** | Open Files, Connections, Bookmarks, Transfers or Preferences with ⌘/Ctrl K. |
+| 2 | **Advanced filename search** | Combine `ext:pdf min:1mb max:20mb -draft` with ordinary words. Current folder only. |
+| 3 | **Search scope** | Filter both panes, just remote, or just local. |
+| 4 | **Differences-only view** | Hide matching names/types/sizes. This is not a content-hash comparison. |
+| 5 | **Pattern selection** | Select visible `*.pdf` or `project-??.txt` names without regex gymnastics. |
+| 6 | **Clear selection** | Deselect a pane in one click—before an accidental copy adventure. |
+| 7 | **Local quick places** | Jump to Home, Documents, Downloads and Desktop. |
+| 8 | **Copy paths** | Copy a folder or file location through the native clipboard. Remote paths remain relative to the connection. |
+| 9 | **Quick hidden-file toggle** | Reveal dotfiles from Files, without a Preferences detour. |
+| 10 | **Pinned connections** | Put frequently used accounts first. Pins survive restart; no credentials are duplicated. |
+| 11 | **Connection search** | Find saved accounts by name or service. |
+| 12 | **Test access** | Run a real root listing and show item count, response time, or a useful failure. |
+| 13 | **Disconnect browser view** | Clear the current remote browser without deleting the account or interrupting a running copy/mount. |
+| 14 | **Searchable bookmarks** | Find saved locations by label or path. |
+| 15 | **Rename bookmarks** | Better nicknames. Same folders. |
+| 16 | **Transfer search + Failed view** | Find a filename or isolate jobs needing attention. |
+| 17 | **Cancel waiting jobs** | Stop the waiting list while leaving the current copy alone. |
+| 18 | **Queue priority** | Move a waiting transfer ahead of other waiting jobs. It never preempts the running copy. |
+| 19 | **Time-remaining estimates** | Show an estimate only when the engine reports usable progress and speed. Not a guarantee. |
+| 20 | **Reading toolkit** | Persistent compact/comfortable rows and larger text; text previews gain wrapping, line numbers and copy. |
+
+Still aboard: transfer review, conflict protection, back/forward history, bookmarks, independent sorting, selection totals, encrypted saved credentials, activity export, profile import, grid/list view, and six color themes with light/dark modes.
+
+<details>
+<summary><strong>Show me more of the new look</strong></summary>
+
+### Your own little server room
+![Connections view with pin and access-test controls](docs/screenshots/connections.png)
+
+### Bright ideas work in daylight, too
+![Aurora light workspace](docs/screenshots/workspace-light.png)
+
+### Less menu hunting
+![Searchable quick-actions palette](docs/screenshots/quick-actions.png)
+
+All images are actual UI captures from the clearly labeled sample-data preview. The original five-image gallery is preserved alongside the new versioned story screenshot. Rebuild a gallery with `npm run screenshots` while the preview server is running.
+
+The capture script refuses to overwrite an existing gallery. For a new set, use `JSS_SCREENSHOT_DIR=docs/screenshots-next npm run screenshots` and review it before replacing published images.
+</details>
+
+## First file flight: three steps
+
+1. **Connect.** Choose New connection, select a service, and test access. For SFTP, verify the host fingerprint with the server owner before trusting it.
+2. **Choose both sides.** Remote storage lives on the left. Your computer lives on the right. Bookmarks and quick places save the hiking.
+3. **Review, then copy.** Select files, choose Upload or Download, inspect conflicts, then confirm. Transfers copy; they do not remove the source.
+
+**Supported connection forms:** SFTP/SSH, FTP/FTPS, WebDAV, Amazon S3/compatible, Google Drive, Dropbox, OneDrive, Backblaze B2, Azure Blob, OpenStack Swift, Cloudflare R2, Wasabi, SMB, and local folders. Some cloud services require browser OAuth or your own registration; OneDrive requires a drive ID. Forms are not proof that every production provider has been certified.
+
+## Bring your own storage
+
+No one-size-fits-all password box: each service asks for the details its API or protocol needs.
+
+| Connection | Setup details | Verification boundary |
+|---|---|---|
+| **SFTP / SSH** | Host/IP, port, username; password or private key, optional key passphrase. Scan and independently verify the server’s SSH fingerprint before trusting it. | Authenticated loopback listing/copies/file operations exercised; production servers and every key-auth configuration are not certified. File access only—not a shell. |
+| **FTP / FTPS** | Host, port, username/password; explicit TLS option for FTPS. | Plain FTP exercised against an authenticated loopback server. FTPS not exercised. Plain FTP exposes credentials/data on the network. |
+| **WebDAV** | HTTP(S) endpoint and username/password; usable with compatible Nextcloud/ownCloud endpoints. | Authenticated loopback WebDAV exercised. Prefer HTTPS; provider-specific behavior is not universally certified. |
+| **Amazon S3 / compatible** | Access key, secret, region, optional endpoint/session token, and bucket as the starting folder. | Authenticated S3-compatible loopback exercised, not a production AWS account. |
+| **Cloudflare R2 / Wasabi** | Provider endpoint and access keys; provider-appropriate region defaults. | Forms and profile mapping implemented. Live vendor accounts not tested. |
+| **Google Drive / Dropbox** | Browser authorization, optionally your own OAuth client registration. | Encrypted token persistence tested; live sign-in/consent not certified. |
+| **Microsoft OneDrive** | Browser authorization plus an explicit drive ID and type (`personal`, `business`, or `documentLibrary`). | Drive discovery is not automated; live Graph/OAuth access not certified. |
+| **Backblaze B2** | Application key ID/key and a starting bucket where appropriate. | Live account not tested. |
+| **Azure Blob** | Storage account with account key or SAS URL. | Live account not tested. |
+| **OpenStack Swift** | Authentication URL, username/key, project/tenant and domain details. | Live deployment not tested. |
+| **SMB / Samba** | Host, username/password, optional domain, and starting share/path. | Real SMB host not tested. |
+| **Local folder** | An absolute folder path or a folder chosen with the native picker. | Real filesystem operations exercised. Useful for external drives, mounted shares, or a safe first test. |
+
+**Bringing a Cyberduck bookmark?** Import a user-selected `.duck` or `.cyberduckprofile` XML file. Supported settings populate a draft for review. Passwords, tokens, scripts, and vendor-specific properties are not imported; the upstream profile catalog is not redistributed. It is settings interoperability, not a cloned vendor implementation.
+
+## Useful little recipes
+
+### Find the final PDF, not its seventeen cousins
+
+Enter `ext:pdf min:1mb max:20mb -draft` in the Files search. Add ordinary words to narrow the filename further. Choose **Local only**, **Remote only**, or **Both panes**. Sizes use decimal units (`1mb = 1,000,000 bytes`). Searches filter the loaded current folder; they do not recursively search a server or inspect file contents.
+
+### Copy a batch without playing checkbox bingo
+
+Choose **Select pattern**, enter `*.pdf` or `project-??.txt`, then review the selected count/bytes. Use Upload or Download and confirm the review. Pattern matching is case-insensitive and applies to visible names only. Folder totals exclude their recursive contents. **Clear** and **Invert selection** are there when the mouse gets ambitious.
+
+### Recover from a failed transfer without guessing
+
+Open Transfers → **Failed**, read the error, and fix the cause—permissions, destination-name conflict, connectivity, or credentials. Then retry one job or all failed jobs. Prioritizing only reorders waiting work; cancelling waiting jobs leaves the active copy alone. A retry is a fresh attempt, not a guarantee of partial-file continuation.
+
+### Peek before you download
+
+Open the item’s actions/details and choose **Preview text** for a supported text/code extension. The read-only viewer shows at most 64 KiB of UTF-8 text, with optional wrapping, line numbers and copy. HTML/code is displayed as text, never executed. Unsupported/binary files need another viewer; this is not an image/PDF/office-document renderer.
+
+### Keep favorites nearby
+
+Pin a connection to bring it to the top; bookmark frequently visited folders. Both survive restart on this computer. Removing a bookmark does not delete the folder. **Disconnect view** clears only the remote browser; it does not remove the saved account, cancel an existing copy, or unmount a drive.
+
+### Shortcuts worth stealing from this page
+
+| Shortcut | Action |
+|---|---|
+| **⌘ / Ctrl K** | Open the searchable quick-actions palette. |
+| **⌘ / Ctrl F** | Focus filename search, returning to Files if needed. |
+| **⌘ / Ctrl L** | Enter a folder path for the active pane. |
+| **⌘ / Ctrl N** | Start a connection draft. |
+| **⌘ / Ctrl R** | Refresh the listings. |
+| **⌘ / Ctrl A** | Select visible entries in the focused pane when not editing text. |
+| **Space** | Toggle a focused file row’s selection. |
+| **Escape** | Close a dialog when no operation is blocking dismissal. |
+
+## Run it
+
+### Build from source
+
+Use **Node.js 22+** and npm. macOS Apple Silicon is the locally packaged/tested target; backend source has cross-platform routes, but this edition does not supply certified Windows/Linux packages.
+
+First clone the repository and check out the Aurora branch (the default branch remains the older product until the PR is explicitly merged):
 
 ```sh
-npm start
+git clone --branch feature/just-server-service-0.2.0 --single-branch https://github.com/stefanoromang/just-server-it.git
+cd just-server-it
 ```
 
-To rebuild from a clean copy (Node.js 22+):
+Then install and start:
 
 ```sh
 npm ci
@@ -40,103 +202,138 @@ npm run setup:engine
 npm start
 ```
 
-The engine installer downloads pinned rclone 1.73.0 from its official distribution, checks SHA-256 against that distribution's checksum file and installs it **inside this project**. It does not install anything system-wide. This is integrity checking from the same source, not independent signature verification. An internet connection is needed for setup, not for the UI.
+The engine setup installs pinned rclone **inside the project**, not system-wide. It verifies against the official distribution’s checksum file; that is not independent signature verification.
 
-`npm run dev` opens a **clearly labeled sample-data browser preview** at `http://127.0.0.1:5173`. It cannot connect to servers or save credentials. Use the desktop app for real work.
+```sh
+npm run dev          # sample-data preview at http://127.0.0.1:5181
+npm run dist:mac     # Apple Silicon app on this host, locally ad-hoc signed
+```
 
-## Using it
+Package: `release/0.3.2/mac-arm64/JUST SERVER SERVICE.app` on Apple Silicon. Open directly or install a new copy with `sh scripts/install-user.command`; the installer refuses to overwrite an existing app. Packaging never silently replaces an installed version. A local package path is not a promise that a downloadable GitHub Release exists.
 
-1. Choose **New connection** and a service. Enter the host/IP and username, or service-specific credentials.
-2. For SFTP, scan the fingerprint, verify it through a trusted channel with the server owner, then explicitly trust it. Unknown or changed host keys do not silently connect. `ssh-keyscan` from OpenSSH must be installed (normally available on macOS/Debian; optional OpenSSH Client on Windows).
-3. Choose **Test & connect**. A connection must list successfully before it is saved.
-4. Choose your local folder on the right. Drag files across or select checkboxes and use the center arrows. Transfers **copy**, never remove the source.
-5. Saved accounts appear in the sidebar and a startup chooser. You can use a saved account or create a different one.
+### Before the first connection
 
-Use the **… actions button on any file or folder** in either pane (list or grid view) to **Rename** or **Delete** it. Rename rejects existing destination names. Delete requires confirmation and permanently removes the item, including a folder’s contents; it does not use the Trash. Changing a local symbolic link changes only the link, not its target. Finish transfers and unmount drives before renaming or deleting. Remote operations require write/delete permissions from the storage provider.
+1. Start with a **Local folder** connection and a few disposable files if you want to learn the controls safely.
+2. Check that the transfer engine is ready. If missing, run `npm run setup:engine` inside the project.
+3. Unlock/approve your system credential store when requested locally. If secure storage is unavailable, use session-only connections; never paste a system password into an issue or chat.
+4. Verify SSH fingerprints through a trusted channel and prefer SFTP, FTPS or HTTPS to cleartext transports.
 
-You can also filter, sort, compare folder names/types/sizes, switch grid/list views, create folders, inspect file details, show hidden files, reveal local files, change theme, pause the waiting queue, cancel/retry transfers, and import `.duck` / `.cyberduckprofile` XML settings.
+No administrator installation, root daemon, startup task or filesystem driver is created. Network access is needed to obtain dependencies/engine and to reach your chosen storage providers; the packaged UI does not require a developer-hosted service.
 
-### Protocols
+**Why the old executable name?** The visual brand now follows your “Just Server It” logo. The bundle ID, executable/storage name `JUST SERVER SERVICE`, and Keychain identity deliberately stay stable so branding does not strand saved accounts. The older JUST SERVER IT product has a separate vault; no automatic credential migration occurs.
 
-| Service | Integration | Verification here |
+## Your files deserve boring safety rules
+
+- Saved credentials use OS-protected encryption. No plaintext fallback, analytics, relay, cloud AI, or developer account is introduced.
+- Existing names are skipped in review and checked again by the backend. Other programs can still race those checks; transfers are not distributed transactions.
+- **Delete is permanent and recursive for folders. It does not use Trash.** Confirm carefully.
+- Queue pause stops waiting jobs, not the active copy. Cancel can leave partial provider uploads. Retry does not promise byte-offset resume.
+- Bookmarks/pins/preferences live locally outside the encrypted vault. Activity reports include filenames, but omit account details, raw errors and folder paths.
+- Preview text is escaped, never executed, and limited to 64 KiB. Local symlinks/binary/invalid UTF-8 files are refused.
+- Drive mounting remains **experimental** and needs separately installed macFUSE/WinFsp/FUSE3. No drivers are installed by this project. Native smart sync, Cryptomator, file locking, version history and offline-write recovery are not implemented/certified.
+- The macOS package is **ad-hoc signed, not Apple-notarized**. A changed build may ask for Keychain permission again. Never share that password in chat.
+
+## What stays on your computer?
+
+| Data | Where/how it is used | What to know |
 |---|---|---|
-| FTP | Username/password, optional explicit FTPS | Real authenticated FTP list/upload/download against a loopback test server; FTPS not exercised |
-| SFTP / SSH | Password, private key, host fingerprint verification | Real authenticated list/upload/download and rejection of an untrusted key; key-auth flow not exercised |
-| WebDAV | Username/password, HTTP(S) endpoint | Real authenticated list/upload/download against a loopback server |
-| Amazon S3 / compatible | Access key, secret, region, endpoint, optional session token | S3-compatible loopback test; AWS itself not tested |
-| Google Drive / Dropbox | Browser OAuth, optional own client registration | Encrypted token persistence tested; live authorization not tested |
-| Microsoft OneDrive | Browser OAuth plus explicit drive ID/type | Encrypted token persistence tested; live authorization not tested |
-| OpenStack Swift, Backblaze B2, Azure Blob | rclone-backed credential forms | Not tested with live accounts |
-| Cloudflare R2, Wasabi | S3-compatible credential forms | Not tested against those vendors |
-| SMB / Samba | Host, username, password, domain | Not tested against a real SMB server |
-| Local folder | Real second filesystem root | Real desktop and engine transfer tests |
+| **Remembered accounts** | `accounts.vault` under Electron’s per-user data directory, protected by Electron `safeStorage` and your OS credential store. | macOS Keychain, Windows DPAPI, or a supported Linux keyring; insecure Linux `basic_text` is rejected. A corrupt/locked vault is reported, not silently replaced. |
+| **OAuth refresh state** | Per-account encrypted rclone configuration; its decryption key is protected with account data. | Refreshed tokens persist across engine processes. Session-only encrypted files are cleaned on normal exit; crashes can leave inaccessible encrypted residue. |
+| **Bookmarks, pins, appearance** | Local app browser storage. | These are **not** encrypted by the account vault; bookmark labels/paths may be sensitive. |
+| **Transfer queue/history** | Memory for this running session. | No automatic queue resume or complete audit trail after quit. |
+| **Exported activity report** | A JSON file at a location you explicitly choose. | Includes filenames, status, bytes and timestamps; excludes source/destination locations, host/account details and raw error bodies. Review before sharing. |
+| **Preview/clipboard content** | Memory, or the OS clipboard when you explicitly copy. | Clipboard managers and other apps may read clipboard data. Preview limits do not turn a sensitive file into a safe public artifact. |
+| **Experimental mount cache** | Local per-account cache used by `rclone mount`. | File contents are local plaintext, separate from credential encryption. Pending writes/open files can exceed the 2 GB/24-hour read-cache target. Never delete it while uploads are pending. |
 
-SFTP provides **file access over SSH**, not an interactive SSH terminal. Cloud services do not all have a meaningful fixed IP or a username/password login; their forms use the credentials their APIs require. OneDrive requires a drive ID from Microsoft Graph (`GET /me/drive`); automatic drive discovery is not implemented.
+The macOS application-data location is normally `~/Library/Application Support/JUST SERVER SERVICE`. The app does not read the separate older JUST SERVER IT vault. Storage actions and OAuth naturally contact the selected provider; **no analytics, relay backend, developer login, or cloud-AI processing is added**. Encryption at rest cannot protect against malware already running as your OS user.
 
-### Saved credentials
+## A few fair questions
 
-- Accounts are stored locally in `accounts.vault`, encrypted through Electron `safeStorage`: Keychain on macOS, DPAPI on Windows, and a supported Secret Service/KWallet backend on Linux.
-- Linux's insecure `basic_text` fallback is rejected. If secure storage is unavailable, only session accounts are offered. There is no plaintext password fallback.
-- OAuth refresh tokens are kept in per-account **encrypted rclone config files**, so refreshed tokens survive a new engine process. The random decryption key is protected by the account vault. Session-only OAuth config files are removed on normal exit; a crash may leave encrypted, inaccessible residue.
-- Credentials go to the engine in its process environment or stdin, not general-purpose shell commands. Same-user privileged processes can still inspect process memory/environment: OS encryption is protection at rest, not a defense against malware running as you.
-- Vault failures are shown explicitly; a corrupt or locked vault is never silently replaced.
+<details>
+<summary><strong>Is this a backup or sync tool?</strong></summary>
 
-Account data uses Electron's per-user app data folder (on macOS, normally `~/Library/Application Support/JUST SERVER IT`). The UI has no analytics, relay backend or developer account requirement. Cloud authorization and storage operations naturally contact their providers.
+Not an automatic one. The app offers explicit copies and a name/type/size comparison. There is no scheduled backup, bidirectional sync, remote deletion mirroring, content-hash verification UI, or recovery guarantee. Keep independent backups of important data.
+</details>
 
-### Mount as drive — experimental
+<details>
+<summary><strong>Why did a same-name item get skipped?</strong></summary>
 
-This invokes real `rclone mount` with a per-account VFS cache. It requires **macFUSE on macOS**, **WinFsp on Windows**, or **FUSE3 on Debian**, installed separately by the user. No system driver was installed during development. Select an empty directory and keep the app running while the volume is in use. The initial UI message confirms only that the process stayed alive, not that the OS has completed mounting.
+To avoid accidental replacement. Review treats case-insensitive destination-name matches as conflicts, and the backend checks again before a job runs. Rename the item or choose another destination. A different size is not permission to overwrite automatically. Other programs can still change files between checks.
+</details>
 
-The mount cache targets 2 GB and 24-hour eviction for cached reads; open files or pending writes can exceed those limits. Cached file contents are local plaintext protected by your OS file permissions/full-disk encryption, **not** by the credential vault. Do not delete the cache while uploads are pending. Always unmount safely before closing. Mounting, offline writes, reconnect recovery and platform filesystem integration have **not** been end-to-end verified here.
+<details>
+<summary><strong>Can I mount storage in Finder or Explorer?</strong></summary>
 
-This is not Mountain Duck's native Apple File Provider/Windows Cloud Files integration. Selective “always offline”, Finder overlays, file locking, version history, Cryptomator vaults, native smart sync and automatic bidirectional sync are not implemented.
+There is an experimental rclone mount action, requiring a separately installed macFUSE/WinFsp/FUSE3 dependency. Choose an empty mount folder, keep the app running and unmount safely. Process startup is not proof that the OS mount completed. Native File Provider/Cloud Files integration, always-offline controls and reconnect/offline-write recovery are not certified.
+</details>
 
-### Transfer safety and current limits
+<details>
+<summary><strong>Why is my account session-only or asking for Keychain access?</strong></summary>
 
-- Existing top-level destination names are rejected; `--ignore-existing` also prevents existing files being replaced during copying. rclone performs its normal integrity checks when a backend provides them. There is no cross-provider transactional or atomic no-clobber guarantee if another application writes the same destination concurrently.
-- Renames also check for name conflicts (case-insensitively), but are not transactional against concurrent changes by other apps. Cloud renames may copy then delete; interrupted folder operations can be partial. Refresh before retrying after an error. Case-only renames require an intermediate name.
-- Folder copies recurse and include empty folders when the backend supports them. Symlinks are skipped. Filename validation intentionally uses portable names; unusual Unix-only filenames may be rejected.
-- Queue pause stops **waiting** jobs, not the current job. Cancel may leave backend-specific partial uploads. Retry starts a new transfer attempt; byte-offset resume is not promised.
-- The queue and activity history are in memory and do not resume after quitting. The app warns before closing active work.
-- One top-level job runs at a time, with up to four file workers inside folder copies. Large directory listings are not virtualized; avoid treating this alpha as a million-object browser.
-- Comparison checks names, types and sizes only. “Same size” is not content verification. No destructive sync is exposed.
-- Profile imports map supported connection settings only, never passwords/scripts; vendor-specific OAuth/property behavior is not emulated. No unlicensed third-party profile catalog is redistributed.
+Secure storage is required to remember credentials. Unlock/approve the system store for the correct app locally. Rebuilt ad-hoc-signed apps may prompt again. If approval fails, do not delete the vault or weaken encryption to make the warning disappear; use session-only access and investigate the OS prompt. Packaged old-vault upgrade compatibility remains a documented verification gap.
+</details>
 
-## Checks
+<details>
+<summary><strong>Can it browse millions of objects or every folder at once?</strong></summary>
+
+That is not a certified use case. Listings are not virtualized, searches are current-folder only, and response limits can reject very large folders. Open a smaller prefix/subfolder. Folder copies are recursive, but their metadata/size summary is not a recursive inventory preview.
+</details>
+
+<details>
+<summary><strong>Does it update itself or install background services?</strong></summary>
+
+No. This edition does not inherit the older product’s updater/release signing channel. It does not install a driver or keep a daemon running after exit. Explicitly obtain/build a new version and preserve your existing app/data before replacement.
+</details>
+
+## Trust, but test
 
 ```sh
 npm test
 npm run test:desktop
-# With npm run dev running in another terminal:
+npm run test:ui       # starts its own preview and runs all four browser suites
+# With npm run dev running:
 npm run test:browser
-npm audit --omit=dev
+npm run test:features
+npm run test:aurora
+npm run test:regressions
+npm run screenshots
 ```
 
-Tests create isolated scratch directories and remove them afterward. `test:desktop` launches the actual Electron app, copies real files, checks saved-account restart behavior and captures `docs/desktop.png`. `test:browser` automates the sample-data UI with visible Chrome. Tests use the host's platform-specific engine and scratch directory; protocol checks need OpenSSH. Manual UI verification was performed on macOS, not Windows or Linux.
+See [0.3.1 verification](docs/VERIFICATION-0.3.1.md), [earlier Aurora verification](docs/VERIFICATION-0.3.0.md), [release notes](docs/RELEASE_NOTES.md), [detailed user guide](docs/USER_GUIDE.md), and [reference/REA research](docs/RESEARCH.md). Loopback protocol tests are not live-provider certification. No claims of perfection, full parity, or hosted CI success without an observed result.
 
-See [the seven-pass verification record](docs/VERIFICATION.md) and [reference research](docs/RESEARCH.md). UI screenshots are in `docs/`.
+### What has actually passed?
 
-## Package for macOS, Windows and Debian
+- **34 local automated unit/integration tests**, including authenticated loopback FTP, SFTP, WebDAV and S3-compatible operations.
+- **Source Electron desktop workflows** using real temporary files: copies both ways, conflict protections, folder/file operations, encrypted account restart, native clipboard, report export, preview and queue controls.
+- **Browser regression and feature suites** covering the original workflows and Aurora additions, six themes in light/dark mode, text/button contrast and responsive layouts.
+- **Packaged macOS asset/signature checks**: source artwork equals bundled artwork, native icon matches, version/bundle identity verified, and ad-hoc signature verification passes.
+- **GitHub-hosted macOS CI for Aurora commit `4cf5688`** passed dependency/engine setup, tests, production build, production dependency audit and macOS packaging. [Push run](https://github.com/stefanoromang/just-server-it/actions/runs/46085205586) · [PR run](https://github.com/stefanoromang/just-server-it/actions/runs/46085209506).
 
-```sh
-npm run dist:mac
-npm run dist:win
-npm run dist:linux
-```
+These checks do **not** certify every real provider, production OAuth, FTPS, SMB, actual mounting/offline recovery, Windows/Linux UI, Apple notarization or old-vault compatibility in the packaged application. The installed 0.3.0 archive/icon/signature were verified separately after installation; that is not a substitute for all packaged runtime tests.
 
-Build each on its target operating system after `npm run setup:engine`. Outputs go into `release/`; Linux uses AppImage, Windows uses per-user NSIS, and macOS uses ZIP. `.github/workflows/build.yml` provides native-OS builds and a signed GitHub Release publication job for version tags. Release publication requires the repository's signing secret and all build jobs to pass.
+## Under the hood, without the rabbit hole
 
-Only the Apple Silicon macOS package was locally smoke-tested. Intel Mac, Windows and Linux builds run on native GitHub Actions hosts; passing packaging does not establish full UI/hardware certification. Apple signing/notarization and Authenticode are not configured. Do not advertise this as a platform-signed production release.
+| Path | Responsibility |
+|---|---|
+| `src/` | Framework-free UI, Aurora styles, current-folder search/navigation logic, and the explicitly labeled sample-data preview. |
+| `desktop/main.cjs` / `preload.cjs` | Electron desktop routing and the isolated renderer bridge; no renderer Node integration. |
+| `desktop/engine.cjs` | rclone subprocess operations, path resolution, bounded previews, provider configuration and sanitized errors. |
+| `desktop/transfers.cjs` | Queue state, source revalidation, conflict checks, cancellation, retries and prioritization. |
+| `desktop/vault.cjs` / `oauth-config.cjs` | OS-protected account persistence and encrypted engine OAuth configuration. |
+| `engine/` | Local engine license/provenance; executable obtained by setup and excluded from source Git commits. |
+| `assets/brand/` | Supplied original artwork, derived logo/PNG/native icon and no external asset dependency. |
+| `tests/` | Boundary, storage, loopback protocol and UI checks using isolated fixtures. |
+| `docs/screenshots/` | Five intentionally retained sample-data UI captures for this README. |
+| `scripts/` | Engine setup, native icon rebuild, screenshot capture, local signing and no-overwrite user installer. |
 
-## Project layout
+### Found a rough edge?
 
-- `src/`: framework-free desktop UI, styles and explicitly labeled browser demo.
-- `desktop/`: isolated Electron main/preload, providers, validation, credential vault, transfers, profile imports and encrypted OAuth configuration.
-- `engine/`: platform-specific verified rclone executable, manifest and license.
-- `scripts/setup-engine.mjs`: reproducible project-local engine acquisition.
-- `tests/`: boundary, encryption, real protocol and UI checks.
-- `rea-evidence.json`: complete REA observation used for reference research.
+[Open an issue](https://github.com/stefanoromang/just-server-it/issues) with the app version, OS/architecture, connection type, the exact action, expected result and a **redacted** error. Say whether it reproduces with a local test folder. Never attach passwords, access keys, tokens, SSH private keys, credential vaults, private filenames or unsanitized captures. The project has no dedicated vulnerability-reporting policy or response-time guarantee published here; do not post secret material in public issues.
 
-## Attribution
+## A few credits before takeoff
 
-Independent application created by **Stefano Roman Guness**. Cyberduck and Mountain Duck are reference products by iterate GmbH; no affiliation or endorsement is claimed. Their code, artwork and proprietary implementation were not copied. Electron, rclone, Lucide, plist and TweetNaCl retain their own licenses; see `THIRD_PARTY_NOTICES.md` and the bundled rclone `COPYING`.
+Created by **Stefano Roman Gunness**. Supplied server/cloud artwork is preserved in `assets/brand/original.jpeg`; cropped web/native icons are rebuilt with `scripts/prepare-brand.py` (Pillow and macOS `iconutil`). No paid image-generation service was used.
+
+Independent software, not affiliated with or endorsed by Cyberduck or Mountain Duck. Built with Electron, rclone, Lucide, plist and TweetNaCl; see [third-party notices](THIRD_PARTY_NOTICES.md).
+
+**Less window juggling. More file wrangling. Just Server It.**

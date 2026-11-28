@@ -62,16 +62,17 @@ class Engine {
     const child = await this.start(args, account, options);
     options.onChild?.(child);
     return new Promise((resolve, reject) => {
-      let stdout = '', stderr = '', settled = false;
+      let chunks = [], outputBytes = 0, stderr = '', settled = false;
       const timer = setTimeout(() => { child.kill('SIGTERM'); finish(new Error('The server did not respond in time. Check the address and try again.')); }, options.timeout || 45000);
       const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve(value); };
       child.stdout.on('data', chunk => {
-        stdout += chunk;
-        if (stdout.length > 32 * 1024 * 1024) { child.kill(); finish(new Error('This folder is too large to list. Open a smaller subfolder.')); }
+        outputBytes += chunk.length;
+        if (outputBytes > (options.maxBytes || 32 * 1024 * 1024)) { child.kill(); finish(new Error('The response is too large. Open a smaller file or folder.')); }
+        else chunks.push(chunk);
       });
       child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-16000); });
       child.once('error', error => finish(new Error(error.code === 'ENOENT' ? 'Transfer engine is missing. Run npm run setup:engine, then reopen the app.' : error.message)));
-      child.once('close', code => finish(code === 0 ? null : new Error(this.safeError(stderr, account)), stdout));
+      child.once('close', code => { const output = Buffer.concat(chunks); finish(code === 0 ? null : new Error(this.safeError(stderr, account)), options.raw ? output : output.toString('utf8')); });
     });
   }
   safeError(message, account) {
@@ -103,6 +104,31 @@ class Engine {
     const { target, account } = await this.resolve(child, accounts, true);
     if (!account || account.provider === 'local') await fs.mkdir(target);
     else await this.run(['mkdir', target], account);
+  }
+  async preview(location, name, accounts) {
+    filename(name);
+    if (!/\.(txt|md|csv|json|log|xml|ya?ml|ini|conf|js|mjs|cjs|ts|tsx|jsx|css|html|sh|py|sql)$/i.test(name)) throw new Error('Preview supports UTF-8 text and code files only.');
+    const entry = (await this.list(location, accounts)).find(f => f.name === name);
+    if (!entry || entry.isDirectory || entry.isSymlink) throw new Error('Choose a regular text file, not a folder or symbolic link.');
+    const { target, account } = await this.resolve(location, accounts);
+    const limit = 64 * 1024;
+    let bytes;
+    if (!account || account.provider === 'local') {
+      const flags = require('node:fs').constants;
+      const handle = await fs.open(path.join(target, name), flags.O_RDONLY | flags.O_NOFOLLOW | flags.O_NONBLOCK);
+      try {
+        if (!(await handle.stat()).isFile()) throw new Error('Choose a regular text file.');
+        const buffer = Buffer.alloc(limit + 1);
+        const result = await handle.read(buffer, 0, buffer.length, 0);
+        bytes = buffer.subarray(0, result.bytesRead);
+      } finally { await handle.close(); }
+    } else bytes = await this.run(['cat', `${target.replace(/\/$/, '')}/${name}`, '--head', String(limit + 1)], account, { raw: true, maxBytes: limit + 1 });
+    if (bytes.includes(0)) throw new Error('This file contains binary data and cannot be previewed as text.');
+    const truncated = bytes.length > limit;
+    let content;
+    try { content = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, limit), { stream: truncated }); }
+    catch { throw new Error('This file is not valid UTF-8 text. Download it to use another viewer.'); }
+    return { content, truncated, bytes: Math.min(bytes.length, limit) };
   }
   async changeFile(operation, location, name, newName, accounts) {
     if (typeof name !== 'string' || !name || name.length > 4096 || name.includes('\0') || name === '.' || name === '..' || name.includes('/') || (process.platform === 'win32' && name.includes('\\'))) throw new Error('Choose a file inside the current folder.');

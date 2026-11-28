@@ -20,3 +20,9 @@ test('pass 4: malformed, unsupported and entity-bearing profiles are rejected', 
   assert.throws(() => importProfile(plist.build({ Protocol: 'unknown' })), /not supported/);
   assert.throws(() => importProfile(plist.build({ Protocol: 'sftp', Path: '../escape' })), /relative remote path/);
 });
+test('official Cloudflare profile selects R2 even before an account hostname is supplied', () => {
+  const profile = importProfile(plist.build({ Protocol: 's3', Vendor: 's3-cloudflare-r2', 'Default Hostname': '', Region: 'wnam', Description: 'Cloudflare R2 Storage (S3)' }));
+  assert.equal(profile.provider, 'r2');
+  assert.equal(profile.config.endpoint, undefined);
+  assert.equal(profile.config.region, undefined);
+});

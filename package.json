@@ -1,24 +1,24 @@
 {
-  "name": "just-server-it",
-  "version": "0.1.1",
-  "description": "Your servers. Your clouds. One simple workspace.",
-  "author": "Stefano Roman Guness",
-  "homepage": "https://github.com/stefanoromang/just-server-it",
-  "repository": { "type": "git", "url": "https://github.com/stefanoromang/just-server-it.git" },
+  "name": "just-server-service",
+  "version": "0.3.2",
+  "description": "Private server and cloud file transfers in one desktop workspace.",
+  "author": "Stefano Roman Gunness",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "npm run build && electron .",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1 --port 5181 --strictPort",
     "build": "vite build",
     "setup:engine": "node scripts/setup-engine.mjs",
     "test": "node --test tests/*.test.cjs",
     "test:desktop": "npm run build && node tests/desktop.cjs",
     "test:browser": "node tests/browser.cjs",
-    "dist:mac": "npm run build && electron-builder --mac zip",
-    "dist:win": "npm run build && electron-builder --win nsis",
-    "dist:linux": "npm run build && electron-builder --linux AppImage",
-    "sign:release": "node scripts/sign-release.mjs"
+    "test:features": "node tests/features-browser.cjs",
+    "test:aurora": "node tests/aurora-browser.cjs",
+    "test:regressions": "node tests/review-regressions.cjs",
+    "test:ui": "node scripts/test-browser.cjs",
+    "screenshots": "node scripts/screenshots.cjs",
+    "dist:mac": "npm run build && electron-builder --mac dir && node scripts/sign-local.cjs"
   },
   "dependencies": {
     "lucide": "^0.468.0",
@@ -32,53 +32,13 @@
     "vite": "^6.4.0"
   },
   "build": {
-    "appId": "com.stefanoromanguness.justserverit",
-    "productName": "JUST SERVER IT",
-    "copyright": "Copyright © 2026 Stefano Roman Guness",
-    "artifactName": "JUST-SERVER-IT-${version}-${os}-${arch}.${ext}",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "desktop/**/*",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "engine/${os}-${arch}",
-        "to": "engine",
-        "filter": [
-          "rclone*",
-          "COPYING",
-          "manifest.json"
-        ]
-      }
-    ],
-    "mac": {
-      "category": "public.app-category.utilities",
-      "target": [
-        "zip"
-      ]
-    },
-    "win": {
-      "target": [
-        "nsis"
-      ]
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "allowElevation": false,
-      "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
-    },
-    "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "category": "Utility",
-      "maintainer": "Stefano Roman Guness"
-    }
+    "appId": "com.collectiviq.justserverservice",
+    "productName": "JUST SERVER SERVICE",
+    "executableName": "JUST SERVER SERVICE",
+    "copyright": "Copyright © 2026 Stefano Roman Gunness",
+    "directories": { "output": "release/0.3.2" },
+    "files": ["dist/**/*", "desktop/**/*", "assets/brand/logo.png", "assets/brand/app-icon.png", "package.json"],
+    "extraResources": [{ "from": "engine/${os}-${arch}", "to": "engine", "filter": ["rclone*", "COPYING", "manifest.json"] }],
+    "mac": { "category": "public.app-category.utilities", "identity": null, "icon": "assets/brand/app.icns" }
   }
 }

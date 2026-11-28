@@ -1,48 +1,39 @@
-# Seven build-and-check passes
+# Verification — JUST SERVER SERVICE 0.1.0
 
-The requested seven passes were implemented as seven distinct feature additions with checks. Failing checks were corrected and rerun; they were not counted as successful results. This is evidence for the tested scope, not proof the app is perfect.
+Historical record. For the current release, see [0.2.0 verification](VERIFICATION-0.2.0.md).
 
-| Pass | Added feature | Checks / outcome |
-|---|---|---|
-| 1 | 14 service definitions, actual desktop shell, validated connection form and two-pane browsing | Required fields, port range, URL credentials, protocol rejection, traversal and filename tests. Production frontend build passed. |
-| 2 | OS-protected saved-account vault and startup account selection | Vault plaintext exclusion, session-account exclusion, restart, serialized writes, insecure Linux backend refusal and corrupt-file preservation. Actual Electron restart with secure saved account passed on this Mac. |
-| 3 | Real upload/download queue, recursive/empty directories, cancel, retry and queue pause | Actual bundled-rclone file copies both ways, original preservation, conflict rejection, retry, pause/cancel/resume, symlink boundary. A test caught `copyto --immutable` overwriting; explicit conflict detection and `--ignore-existing` fixed the tested case. |
-| 4 | Cyberduck `.duck`/`.cyberduckprofile` settings import | XML parsed with maintained plist parser; supported host/username/port/root mapping, S3 endpoint/region mapping, password/script exclusion, unsupported protocol and entity/traversal rejection passed. Native picker path is implemented but not automated end to end. |
-| 5 | Folder comparison plus real protocol regression coverage | Missing/name/type/size comparisons passed. Authenticated local FTP, SFTP, WebDAV and S3-compatible list/upload/download tests passed. Empty/untrusted SSH known-host file is rejected. These loopback fixtures are not independent third-party provider certification. |
-| 6 | Light/dark themes, grid/list view, keyboard shortcuts, responsive layout and drag-and-drop polish | Visible Chrome automation exercised actual drag gesture and destination update, search, comparison, 14 service choices, preview secret-entry prevention, dialog dismissal, grid/list, themes and 1440/1024/768/390 widths with no horizontal overflow. No renderer exceptions. Real desktop form/list/upload/download/new folder also passed. |
-| 7 | Encrypted persistent OAuth engine config, token refresh retention and release packaging | Actual rclone read/rewrote encrypted config; refreshed test token survived a new engine object without plaintext token appearing on disk. Production bundle reduced from ~636 KB JS to ~64 KB (about 19 KB gzip) by importing only used icons. Packaged Mac app smoke check recorded below. |
+Environment: macOS Apple Silicon, Node.js 26.12.1. Fresh checks on 18 November 2026.
 
-## Initial seven-pass checks
+| Check | Observed result |
+|---|---|
+| `npm run build` | Passed; production UI built by Vite 6.4.6 |
+| `npm test` | 20 passed, 0 failed, 0 skipped |
+| `npm run test:desktop` | Passed in real Electron with the project-local engine |
+| `npm run test:browser` | Passed in visible Chrome |
+| `npm audit --omit=dev` | 0 reported production dependency vulnerabilities |
+| Connected user Chrome | Opened preview and read its current accessibility snapshot; screenshot request timed out |
+| Fresh REA inspection | Official R2 profile parsed, Evidence exported and REA session closed |
+| macOS packaging | Passed; Apple Silicon `.app` produced |
+| Local code-signature check | Passed `codesign --verify --deep --strict`; ad-hoc signature, not developer notarization |
+| Packaged-app desktop test | Passed the same real-file and persistence checks against `release/mac-arm64/JUST SERVER SERVICE.app` |
 
-- `npm test`: **17 tests passed**, including real protocol fixtures, encryption and validation.
-- `npm run test:desktop`: **7 reported checks passed** on the actual Electron application, including secure saved-account restart.
-- `npm run test:browser`: **4 reported check groups passed**, including drag-and-drop and responsive/theme checks.
-- `npm run build`: production build passed.
-- `npm run dist:mac`: Apple Silicon `.app` built. The complete seven-check desktop workflow was then rerun using the **packaged executable**, including bundled-engine list/upload/download, folder creation and encrypted account restart; all passed. The app is unsigned, not notarized, and currently uses Electron's default application icon.
-- `npm audit --omit=dev`: **0 vulnerabilities** in runtime dependencies at the time checked.
-- Development/build tooling audit reports **6 moderate findings** in electron-builder's minimatch dependency chain. No forced major-version override was applied; resolve/re-audit before release distribution.
+The first test run caught a missing `tweetnacl` dependency required by encrypted OAuth configs. Restored the dependency and its license notice; the full rerun passed. No encryption fallback was introduced.
 
-## Not verified / not implemented
+### What the tests exercised
 
-- Live Google, Dropbox, OneDrive, Azure, B2, Swift, R2, Wasabi or SMB accounts; real AWS S3 rather than an S3-compatible fixture.
-- OAuth provider consent/browser callback against a real account. Refresh persistence was tested with synthetic token values and actual rclone encrypted config operations.
-- OS drive mounting, FUSE drivers, filesystem overlays, offline writes and interrupted mount recovery.
-- Windows or Debian runtime operation, platform-signed installers, notarization, Intel Mac runtime behavior. Packaging for each platform was subsequently verified by native CI (below).
-- Independent accessibility audit, very large directory performance, hostile-network soak testing, long transfers or cloud concurrency races.
-- Native smart-sync parity, Cryptomator, sharing/version-history/locking, interactive SSH terminal, remote-to-remote transfers, destructive synchronization or persisted transfer queue.
+- Real local copies in both directions, nested/empty folders, source preservation, name-conflict rejection, queue pause/cancel/retry, connected-root confinement and symlink handling.
+- Authenticated loopback **FTP, SFTP, WebDAV and S3-compatible** listing, transfers, renaming and deletion. These are test servers, not vendor cloud accounts.
+- Encrypted vault persistence/corruption handling and encrypted rclone OAuth config compatibility/refresh persistence.
+- Profile import boundary checks, rejection of XML entity declarations and R2 vendor identification with a blank hostname.
+- Separate package/bundle/data identity and absence of the old updater/public key.
+- Desktop form validation, real upload/download, folder creation, rename conflict protection, cancel/confirmed deletion in both panes, queued-work protection and saved-account reconnect after restart.
+- Browser drag gesture, filtering, comparison labels, grid/list switching, modal dismissal and zero renderer exceptions.
+- Five themes in both modes, measured 4.5:1 text/button token contrast, appearance persistence, safe invalid-setting defaults, no horizontal page overflow at 1440/1024/768/390/375 pixels, and icon-control labels. Reduced-motion mode was enabled, not a complete animation audit.
 
-Screenshots in this folder show the browser sample workspace and the real desktop test workspace. Test credentials/data were synthetic and removed with their scratch directories.
+Screenshots were inspected from the automated runs; they show controlled local test files or explicitly labeled sample data, never a production account. They are not shipped as extra deliverables.
 
-## Publication and per-user updater addition
+The transfer engine was copied with its existing manifest and license from the author's earlier project and exercised here. Its original upstream archive was not re-downloaded or independently signature-verified in this task; an attempted current checksum fetch returned HTTP 403. The manifest is provenance, not a new independent verification.
 
-Following the seven requested passes, added a public GitHub repository, native-OS release jobs, per-user Windows NSIS/macOS ZIP/Linux AppImage packaging, Monday/Thursday scheduled update checks, a pinned Ed25519 verification key, signed asset manifest, streamed SHA-256 verification, and safe-quit replacement without elevation. The private signing key is encrypted locally and provisioned into GitHub Actions secrets; only the public key is committed.
+The original project's Git working-tree status was unchanged before/after this work. Research/test Chrome tabs were closed; temporary profile input and screenshots were removed. The preview dev server was stopped after testing.
 
-Additional policy tests verify scheduling/catch-up slots, strict version ordering and no downgrade, signature tampering rejection, asset-name/hash/size/platform validation, per-user path boundaries and Windows no-elevation packaging settings. End-to-end replacement of a released older version is a separate verification requirement; unit tests alone do not prove platform installer behavior.
-
-After this addition, `npm test` covers **24 tests**, and browser/desktop regressions were rerun. A streaming-download regression verifies signed size/hash enforcement, rejection of corrupt bytes, temporary-file cleanup and preservation of a previously valid download. The actual signing script also has an integration regression for all three platform artifacts and Linux AppImage architecture-name normalization.
-
-Native CI run `43366566234` passed tests and produced Windows x64, Mac arm64, Mac x64 and Linux x64 artifacts. Its publish guard correctly rejected an unexpected `x86_64` AppImage filename. The signing script was corrected to normalize that builder-specific spelling to the update protocol's `x64`, without weakening signature verification or replacing the already-built binaries. A first run using the retired `macos-14` runner was cancelled before execution; the successful package jobs used `macos-latest`.
-
-The downloaded **CI-built Mac arm64 v0.1.1 ZIP** was extracted to an isolated scratch directory and its actual packaged executable passed all seven desktop smoke checks: bundled engine startup, connection form/listing, actual upload, actual download, folder creation, OS-encrypted saved-account restart/reconnect, filtering/themes and no renderer exceptions. Scratch app and test data were removed afterward. Both Mac ZIP inventories contain their architecture-specific rclone, its license and manifest.
-
-The four downloaded CI artifacts were signed using the OS-protected recovery key, and the resulting manifest was independently verified using the exact pinned public key shipped with the app. This authenticates release payloads; it is not Apple Developer ID or Windows Authenticode signing.
+Not in scope for local certification: production cloud credentials, live OAuth grants, FTPS, SMB, actual filesystem mounting and offline-write recovery, Windows/Linux builds, Apple notarization.

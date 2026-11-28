@@ -1,0 +1,6 @@
+{
+  "version": "v1.73.0",
+  "archive": "rclone-v1.73.0-osx-arm64.zip",
+  "sha256": "9efe8f1c147be5150950956a087e44670407bbab1c71df9d7dc4e23d69a77e3e",
+  "source": "https://downloads.rclone.org/v1.73.0/rclone-v1.73.0-osx-arm64.zip"
+}
