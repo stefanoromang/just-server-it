@@ -4,7 +4,7 @@
 
 <h1 align="center">Just Server It</h1>
 <p align="center"><strong>Your storage, in orbit. Your files, still yours.</strong><br>Servers. Clouds. Your computer. Finally on speaking terms.</p>
-<p align="center">Aurora edition · <strong>0.3.0</strong> · Created by <strong>Stefano Roman Gunness</strong></p>
+<p align="center">Aurora edition · <strong>0.3.1</strong> · Created by <strong>Stefano Roman Gunness</strong></p>
 
 ---
 
@@ -15,6 +15,8 @@ Just Server It brings remote and local files into one two-pane desktop workspace
 The new **Aurora** look follows the supplied server-and-cloud artwork: midnight navy, cool cyan, a hint of violet, and warm amber. Clear labels do the heavy lifting; the glow just gets to look nice.
 
 > **A real app, honestly labeled.** This is a development release with real file operations—not a promise of complete Cyberduck/Mountain Duck parity. The browser preview and screenshots use **sample data**, not connected production accounts.
+
+**0.3.1 safety update:** fixes wrong-folder actions during slow navigation, preserves the original server for external drops, escapes HTML-like folder names, and keeps both comparison panes current. Eight targeted regressions join the browser suites in CI. [Fix details and checks](docs/VERIFICATION-0.3.1.md). The gallery shows the unchanged Aurora 0.3.0 visual design, not a fresh 0.3.1 capture.
 
 **Explore:** [What it does](#what-exactly-is-just-server-it) · [Creator story](#why-stefano-built-it--in-three-cheerful-steps) · [20 new features](#20-new-ways-to-get-out-of-your-own-way) · [Storage services](#bring-your-own-storage) · [Setup](#run-it) · [Privacy](#what-stays-on-your-computer) · [FAQ](#a-few-fair-questions)
 
@@ -197,7 +199,7 @@ npm run dev          # sample-data preview at http://127.0.0.1:5181
 npm run dist:mac     # Apple Silicon app on this host, locally ad-hoc signed
 ```
 
-Package: `release/0.3.0/mac-arm64/JUST SERVER SERVICE.app` on Apple Silicon. Open directly or install a new copy with `sh scripts/install-user.command`; the installer refuses to overwrite an existing app. Packaging never silently replaces an installed version. A local 0.3.0 package path is not a promise that a downloadable GitHub Release exists.
+Package: `release/0.3.1/mac-arm64/JUST SERVER SERVICE.app` on Apple Silicon. Open directly or install a new copy with `sh scripts/install-user.command`; the installer refuses to overwrite an existing app. Packaging never silently replaces an installed version. A local package path is not a promise that a downloadable GitHub Release exists.
 
 ### Before the first connection
 
@@ -278,14 +280,16 @@ No. This edition does not inherit the older product’s updater/release signing 
 ```sh
 npm test
 npm run test:desktop
+npm run test:ui       # starts its own preview and runs all four browser suites
 # With npm run dev running:
 npm run test:browser
 npm run test:features
 npm run test:aurora
+npm run test:regressions
 npm run screenshots
 ```
 
-See [0.3.0 verification](docs/VERIFICATION-0.3.0.md), [release notes](docs/RELEASE_NOTES.md), [detailed user guide](docs/USER_GUIDE.md), and [reference/REA research](docs/RESEARCH.md). Loopback protocol tests are not live-provider certification. No claims of perfection, full parity, or hosted CI success without an observed result.
+See [0.3.1 verification](docs/VERIFICATION-0.3.1.md), [earlier Aurora verification](docs/VERIFICATION-0.3.0.md), [release notes](docs/RELEASE_NOTES.md), [detailed user guide](docs/USER_GUIDE.md), and [reference/REA research](docs/RESEARCH.md). Loopback protocol tests are not live-provider certification. No claims of perfection, full parity, or hosted CI success without an observed result.
 
 ### What has actually passed?
 

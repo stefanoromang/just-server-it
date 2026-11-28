@@ -16,7 +16,8 @@ Object.assign(state, { fileType: 'all', sorts: { local: { key: 'name', direction
 state.theme = state.theme === 'dark' ? 'dark' : 'light';
 state.colorTheme = Object.hasOwn(colorThemes, localStorage.getItem('jsi-color-theme')) ? localStorage.getItem('jsi-color-theme') : 'aurora';
 Object.assign(state, { pins: readPins(localStorage.getItem('jss-pins')), connectionQuery: '', bookmarkQuery: '', transferQuery: '', searchScope: 'both', differences: false, density: localStorage.getItem('jss-density') === 'compact' ? 'compact' : 'comfortable', largeText: localStorage.getItem('jss-large-text') === 'true', previewWrap: true, previewLines: false, connectionHealth: {}, quickPlaces: [], paletteQuery: '' });
-state.version = '0.3.0';
+state.listedLocations = { local: null, remote: null };
+state.version = '0.3.1';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const icon = (name, size = 18, cls = '') => `<i data-lucide="${name}" width="${size}" height="${size}" class="${cls}" aria-hidden="true"></i>`;
 const button = (action, label, glyph, cls = '', attrs = '') => `<button type="button" data-action="${action}" class="${cls}" ${attrs}>${glyph ? icon(glyph) : ''}<span>${label}</span></button>`;
@@ -82,7 +83,7 @@ function renderPane(side) {
   const subtitle = remote ? account ? `${account.protocol}${account.username ? ` · ${account.username}` : ''}${account.host ? `@${account.host.replace(/^https?:\/\//, '').replace(/\/$/, '')}` : ''}` : 'A world of storage, one connection away' : `${state.platform === 'darwin' ? 'Mac' : state.platform === 'win32' ? 'Windows' : 'Linux'} · Local files`;
   const selected = state.selected[side];
   return `<article class="file-pane ${state.view === 'grid' ? 'grid-view' : ''}" data-pane="${side}" aria-label="${remote ? 'Remote storage' : 'Local files'}"><div class="pane-heading"><div class="pane-title-icon ${remote ? 'remote-icon' : ''}">${icon(remote ? account ? providerFor(account.provider).icon : 'cloud' : 'laptop', 21)}</div><div class="pane-title"><h2>${escape(title)}</h2><p title="${escape(subtitle)}">${escape(subtitle)}</p></div>${remote ? `<span class="connection-status">${account ? '<span class="online-dot"></span>Connected' : 'Not connected'}</span>` : iconButton('choose-folder', 'Choose local folder', 'folder-open')}</div>
-    <div class="pathbar">${iconButton(`up-${side}`, `Go up in ${side} pane`, 'arrow-up', remote && (!account || !current) ? 'disabled' : '')}<button type="button" class="path" data-action="path-${side}" title="${escape(current || '/')}" ${remote && !account ? 'disabled' : ''}>${icon('folder', 14)}<span>${remote ? account ? [account.root, current].filter(Boolean).join(' / ') || '/' : 'Not connected' : current === state.home ? 'Home' : current.replace(state.home, '~')}</span></button>${iconButton(`mkdir-${side}`, `New folder in ${side} pane`, 'folder-plus', remote && !account ? 'disabled' : '')}${iconButton(`refresh-${side}`, `Refresh ${side} pane`, 'refresh-cw', remote && !account ? 'disabled' : '')}</div>
+    <div class="pathbar">${iconButton(`up-${side}`, `Go up in ${side} pane`, 'arrow-up', remote && (!account || !current) ? 'disabled' : '')}<button type="button" class="path" data-action="path-${side}" title="${escape(current || '/')}" ${remote && !account ? 'disabled' : ''}>${icon('folder', 14)}<span>${escape(remote ? account ? [account.root, current].filter(Boolean).join(' / ') || '/' : 'Not connected' : current === state.home ? 'Home' : current.replace(state.home, '~'))}</span></button>${iconButton(`mkdir-${side}`, `New folder in ${side} pane`, 'folder-plus', remote && !account ? 'disabled' : '')}${iconButton(`refresh-${side}`, `Refresh ${side} pane`, 'refresh-cw', remote && !account ? 'disabled' : '')}</div>
     ${remote && !account ? renderWelcome() : `<div class="file-table ${state.loading[side] ? 'loading' : ''}" data-drop="${side}" aria-busy="${state.loading[side]}"><div class="table-head"><label class="select-all"><input type="checkbox" data-select-all="${side}" aria-label="Select all ${side} files" ${files.length && files.every(f => selected.has(f.name)) ? 'checked' : ''}></label><button type="button" data-action="sort-name">Name ${icon('arrow-down', 12)}</button><button type="button" data-action="sort-size">Size</button><button type="button" data-action="sort-modified">Modified</button></div><div class="file-list" tabindex="0" aria-label="${side} file list">${state.errors[side] ? `<div class="pane-empty error-state">${icon('circle-alert', 30)}<strong>We couldn’t open this folder</strong><p>${escape(state.errors[side])}</p>${button(`refresh-${side}`, 'Try again', 'refresh-cw', 'secondary')}</div>` : state.loading[side] && !files.length ? '<div class="pane-empty"><span class="spinner"></span><p>Opening your files…</p></div>' : files.length ? files.map(file => {
       const [glyph, color] = fileIcon(file);
       const other = state.files[remote ? 'local' : 'remote'].find(f => f.name === file.name);
@@ -199,13 +200,22 @@ function renderTransfers() {
   return `<div class="transfer-heading"><div class="transfer-heading-left"><h2>${icon('arrow-down-up', 17)} Transfers ${jobs.length ? `<span class="count">${jobs.length}</span>` : ''}</h2><div class="transfer-tabs" role="group" aria-label="Filter transfers">${['all', 'active', 'completed'].map(tab => `<button type="button" data-action="transfer-tab" data-tab="${tab}" aria-pressed="${state.transferTab === tab}">${tab === 'all' ? 'All' : tab === 'active' ? 'In progress' : 'Completed'}</button>`).join('')}</div></div><div class="transfer-controls">${button('pause-queue', state.transfers.paused ? 'Resume queue' : 'Pause queue', state.transfers.paused ? 'play' : 'pause', 'text-button')}${iconButton('clear-transfers', 'Clear finished transfers', 'list-x', !jobs.length ? 'disabled' : '')}</div></div><div class="transfer-content" aria-live="polite">${filtered.length ? `<div class="transfer-list">${[...filtered].reverse().map(job => `<div class="transfer-row"><span class="transfer-direction ${job.state === 'failed' ? 'failed' : ''}">${icon(job.state === 'completed' ? 'check' : job.state === 'failed' ? 'circle-alert' : job.source.side === 'local' ? 'arrow-up' : 'arrow-down', 18)}</span><div class="transfer-file"><strong>${escape(job.name)}</strong><span>${job.source.side === 'local' ? 'This computer → Remote storage' : 'Remote storage → This computer'}${job.error ? ` · ${escape(job.error)}` : ''}</span></div><div class="transfer-progress"><span>${job.state === 'running' ? `${bytes(job.bytes)} / ${bytes(job.total)}` : job.state === 'completed' ? bytes(job.bytes) : job.state}${job.speed ? ` · ${bytes(job.speed)}/s` : ''}</span><progress max="${job.total || 1}" value="${job.state === 'completed' ? job.total || 1 : job.bytes}" aria-label="${escape(job.name)} progress"></progress></div><span class="job-status ${job.state}">${job.state === 'completed' ? 'Complete' : job.state === 'running' ? 'Transferring' : job.state === 'queued' ? 'In queue' : job.state === 'failed' ? 'Needs attention' : 'Cancelled'}</span>${['queued', 'running'].includes(job.state) ? iconButton('cancel-transfer', `Cancel ${escape(job.name)}`, 'x', `data-id="${job.id}"`) : ['failed', 'cancelled'].includes(job.state) ? iconButton('retry-transfer', `Retry ${escape(job.name)}`, 'rotate-ccw', `data-id="${job.id}"`) : '<span class="job-end"></span>'}</div>`).join('')}</div>` : `<div class="transfers-empty"><span class="transfer-empty-icon">${icon('arrow-down-up', 23)}</span><div><strong>${state.transferTab === 'all' ? 'Nothing in transit. Everything in place.' : state.transferTab === 'active' ? 'No files in transit.' : 'No completed transfers yet.'}</strong><p>Your transfers appear here, with progress you can actually follow.</p></div><span class="transfer-tip">Ready when you are.</span></div>`}</div>`;
 }
 async function load(side) {
-  if (side === 'remote' && !state.account) { state.files.remote = []; return; }
   const generation = ++state.generations[side];
+  const requestedLocation = { ...location(side) };
+  state.files[side] = []; state.selected[side].clear(); state.listedLocations[side] = null;
+  if (side === 'remote' && !state.account) { state.loading.remote = false; state.errors.remote = ''; renderListingChange(side); return; }
   state.loading[side] = true; state.errors[side] = '';
-  renderPaneOnly(side);
-  try { const files = await call('list', location(side)); if (generation !== state.generations[side]) return; state.files[side] = files; state.selected[side].clear(); }
+  renderListingChange(side);
+  try { const files = await call('list', requestedLocation); if (generation !== state.generations[side]) return; state.files[side] = files; state.listedLocations[side] = requestedLocation; }
   catch (error) { if (generation !== state.generations[side]) return; state.errors[side] = error.message; state.files[side] = []; }
-  finally { if (generation === state.generations[side]) { state.loading[side] = false; renderPaneOnly(side); } }
+  finally { if (generation === state.generations[side]) { state.loading[side] = false; renderListingChange(side); } }
+}
+function renderListingChange(side) {
+  for (const affected of state.compare || state.differences ? ['remote', 'local'] : [side]) {
+    const visible = new Set(visibleFiles(affected).map(file => file.name));
+    state.selected[affected] = new Set([...state.selected[affected]].filter(name => visible.has(name)));
+    renderPaneOnly(affected);
+  }
 }
 function renderPaneOnly(side) {
   const pane = $(`[data-pane="${side}"]`); if (!pane) return;
@@ -241,7 +251,7 @@ function renderDialog() {
     html = dialogShell('Rename bookmark', `<form id="rename-bookmark-form" class="simple-form"><label>Bookmark name<input name="value" maxlength="80" required value="${escape(d.name)}"></label><p class="form-note">A new nickname. Same favorite folder.</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}<button type="submit" class="primary">Save bookmark name</button></div></form>`);
   } else if (d.type === 'review') {
     const ready = d.rows.filter(file => !file.conflict && !file.unsupported);
-    html = dialogShell('Review your transfer', `<p class="modal-intro">${d.source.side === 'local' ? 'Upload' : 'Download'} from <strong>${escape(d.source.path || '/')}</strong> to <strong>${escape(d.destination.path || '/')}</strong>. Originals stay where they are.</p><div class="review-list">${d.rows.map(file => `<div><span>${icon(file.isDirectory ? 'folder' : 'file', 17)}${escape(file.name)}</span><strong class="${file.conflict || file.unsupported ? 'failure-count' : ''}">${file.unsupported ? 'Skip · symbolic link' : file.conflict ? 'Skip · name exists' : 'Ready to copy'}</strong></div>`).join('')}</div><p class="form-note">${ready.length} of ${d.rows.length} items ready. Existing names are skipped here and checked again before copying. Folder sizes do not include their contents. Other applications can still change the destination.</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}${button('confirm-transfer', `Copy ${ready.length} item${ready.length === 1 ? '' : 's'}`, 'arrow-left-right', 'primary', ready.length ? '' : 'disabled')}</div>`, 'review-modal');
+    html = dialogShell('Review your transfer', `<p class="modal-intro">${d.source.side === 'local' ? 'Upload' : 'Download'} from <strong>${escape(d.sourceLabel)}</strong> to <strong>${escape(d.destinationLabel)}</strong>. Originals stay where they are.</p><div class="review-list">${d.rows.map(file => `<div><span>${icon(file.isDirectory ? 'folder' : 'file', 17)}${escape(file.name)}</span><strong class="${file.conflict || file.unsupported ? 'failure-count' : ''}">${file.unsupported ? 'Skip · symbolic link' : file.conflict ? 'Skip · name exists' : 'Ready to copy'}</strong></div>`).join('')}</div><p class="form-note">${ready.length} of ${d.rows.length} items ready. Existing names are skipped here and checked again before copying. Folder sizes do not include their contents. Other applications can still change the destination.</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}${button('confirm-transfer', `Copy ${ready.length} item${ready.length === 1 ? '' : 's'}`, 'arrow-left-right', 'primary', ready.length ? '' : 'disabled')}</div>`, 'review-modal');
   } else if (d.type === 'bookmark') {
     html = dialogShell('Save folder bookmark', `<form id="bookmark-form" class="simple-form"><label>Bookmark name<input name="value" required maxlength="80" value="${escape(d.name)}"></label><p class="form-note">${escape(d.location.path || '/')} · ${d.side === 'local' ? 'Local folder' : 'Remote connection'}</p><div class="modal-actions">${button('close-dialog', 'Cancel', null, 'secondary')}<button type="submit" class="primary">Save bookmark</button></div></form>`);
   } else if (d.type === 'rename-account') {
@@ -298,13 +308,19 @@ function updatePreview() {
 }
 function formAccount() { const form = $('#connection-form'), values = new FormData(form), provider = providerFor(state.provider); const config = {}; for (const f of provider.fields) config[f.key] = f.type === 'checkbox' ? values.has(f.key) : String(values.get(f.key) || ''); return { provider: state.provider, name: String(values.get('name') || ''), root: String(values.get('root') || ''), config, remember: values.has('remember'), token: state.token }; }
 function dialogError(message) { const el = $('#dialog-error'); if (el) { el.textContent = message; el.focus(); } else toast(message, true); }
-async function transfer(side, files, sourceOverride) {
-  if (!state.account) { openDialog('connection'); return; }
+function transferLocationLabel(source) {
+  const account = source.side === 'remote' ? state.accounts.find(account => account.id === source.accountId) : null;
+  return source.side === 'local' ? `This computer · ${source.path}` : `${account?.name || 'Unavailable connection'} · ${[account?.root, source.path].filter(Boolean).join(' / ') || '/'}`;
+}
+async function transfer(side, files, sourceOverride, destinationOverride) {
+  if (!state.account && !destinationOverride) { openDialog('connection'); return; }
+  if (!sourceOverride && (state.loading[side] || !state.listedLocations[side])) throw new Error('Wait for this folder to finish loading before transferring files.');
   const selected = files || state.files[side].filter(f => state.selected[side].has(f.name));
   if (!selected.length) return;
-  const source = { ...(sourceOverride || location(side)) }, destination = { ...location(side === 'local' ? 'remote' : 'local') };
+  const source = { ...(sourceOverride || state.listedLocations[side]) }, destination = { ...(destinationOverride || location(side === 'local' ? 'remote' : 'local')) };
+  const sourceLabel = transferLocationLabel(source), destinationLabel = transferLocationLabel(destination);
   state.busy = true;
-  try { const siblings = await call('list', destination); openDialog('review', { source, destination, rows: transferReview(selected, siblings) }); }
+  try { const siblings = await call('list', destination); openDialog('review', { source, destination, sourceLabel, destinationLabel, rows: transferReview(selected, siblings) }); }
   finally { state.busy = false; }
 }
 document.addEventListener('click', async event => {
@@ -388,10 +404,10 @@ document.addEventListener('click', async event => {
     else if (action.startsWith('path-')) openDialog('path', { side: action.slice(5) });
     else if (action === 'choose-folder') { const folder = await call('chooseFolder'); if (folder) await navigate('local', folder); }
     else if (action === 'pick-account-folder') { const folder = await call('chooseFolder'); if (folder) $('#connection-form [name="root"]').value = folder; }
-    else if (action === 'open-file' || action === 'file-options') { const side = target.dataset.side, file = state.files[side].find(f => f.name === target.dataset.name); if (!file) return; if (file.isDirectory && action === 'open-file') await navigate(side, join(side, location(side).path, file.name)); else openDialog('file', { file, side, location: location(side) }); }
+    else if (action === 'open-file' || action === 'file-options') { const side = target.dataset.side, source = state.listedLocations[side]; if (state.loading[side] || !source) return; const file = state.files[side].find(f => f.name === target.dataset.name); if (!file) return; if (file.isDirectory && action === 'open-file') await navigate(side, join(side, source.path, file.name)); else openDialog('file', { file, side, location: { ...source } }); }
     else if (action === 'rename-file' || action === 'delete-file') { if (!state.busy) { const { file, side, location, returnFocus } = state.dialog; openDialog(action === 'rename-file' ? 'rename' : 'delete', { file, side, location, returnFocus }); } }
     else if (action === 'reveal-file') await call('reveal', target.dataset.path);
-    else if (action === 'transfer-one') { const { side, file } = state.dialog; closeDialog(); await transfer(side, [file]); }
+    else if (action === 'transfer-one') { const { side, file, location: source } = state.dialog; closeDialog(); await transfer(side, [file], source); }
     else if (action === 'upload' || action === 'download') await transfer(action === 'upload' ? 'local' : 'remote');
     else if (action === 'compare') { state.compare = !state.compare; render(); if (state.compare) toast('Comparing names, types and sizes. Same size does not verify identical content.'); }
     else if (action === 'toggle-view') { state.view = state.view === 'list' ? 'grid' : 'list'; render(); }
@@ -477,14 +493,17 @@ document.addEventListener('keydown', event => {
   }
   if (!editing && !state.dialog && event.key === ' ') { const row = event.target.closest('[data-file]'); if (row) { event.preventDefault(); const side = row.dataset.side, name = row.dataset.file; state.selected[side].has(name) ? state.selected[side].delete(name) : state.selected[side].add(name); renderPaneOnly(side); [...document.querySelectorAll(`[data-side="${side}"][data-file]`)].find(el => el.dataset.file === name)?.focus(); } }
 });
-document.addEventListener('dragstart', event => { const row = event.target.closest('[data-file]'); if (!row) return; const side = row.dataset.side; const selected = state.selected[side].has(row.dataset.file) ? [...state.selected[side]] : [row.dataset.file]; state.drag = { side, files: state.files[side].filter(f => selected.includes(f.name)) }; event.dataTransfer.setData('application/x-just-server-it', JSON.stringify({ side, names: selected })); event.dataTransfer.effectAllowed = 'copy'; });
+document.addEventListener('dragstart', event => { const row = event.target.closest('[data-file]'); if (!row) return; const side = row.dataset.side; if (state.loading[side] || !state.listedLocations[side]) { event.preventDefault(); return; } const selected = state.selected[side].has(row.dataset.file) ? [...state.selected[side]] : [row.dataset.file]; state.drag = { side, source: { ...state.listedLocations[side] }, files: state.files[side].filter(f => selected.includes(f.name)) }; event.dataTransfer.setData('application/x-just-server-it', JSON.stringify({ side, names: selected })); event.dataTransfer.effectAllowed = 'copy'; });
 document.addEventListener('dragover', event => { const area = event.target.closest('[data-drop]'); if (!area) return; if (state.drag?.side === area.dataset.drop) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; area.classList.add('drag-over'); });
 document.addEventListener('dragleave', event => { const area = event.target.closest('[data-drop]'); if (area && !area.contains(event.relatedTarget)) area.classList.remove('drag-over'); });
 document.addEventListener('dragend', () => { state.drag = null; document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over')); });
 document.addEventListener('drop', async event => {
   const area = event.target.closest('[data-drop]'); if (!area) return; event.preventDefault(); area.classList.remove('drag-over');
+  if (state.busy) return;
+  const destination = { ...location(area.dataset.drop) };
   try {
-    if (state.drag && state.drag.side !== area.dataset.drop) await transfer(state.drag.side, state.drag.files);
+    if (destination.side === 'remote' && !destination.accountId) throw new Error('Connect to storage before dropping files.');
+    if (state.drag && state.drag.side !== area.dataset.drop) await transfer(state.drag.side, state.drag.files, state.drag.source, destination);
     else if (event.dataTransfer.files.length && area.dataset.drop === 'remote') {
       if (demo) throw new Error('External files are supported in the desktop app. Use the sample files in this preview.');
       const entries = [...event.dataTransfer.files].map(file => { const parts = api.pathForFile(file).split(state.platform === 'win32' ? '\\' : '/'); const name = parts.pop(); return { name, path: parts.join(state.platform === 'win32' ? '\\' : '/') || '/' }; });
@@ -492,7 +511,7 @@ document.addEventListener('drop', async event => {
       const source = { side: 'local', path: entries[0].path }, names = new Set(entries.map(entry => entry.name));
       const files = (await call('list', source)).filter(file => names.has(file.name));
       if (files.length !== names.size) throw new Error('Some dropped files are no longer available. Try again.');
-      await transfer('local', files, source);
+      await transfer('local', files, source, destination);
     }
   } catch (error) { toast(error.message, true); }
   finally { state.drag = null; }

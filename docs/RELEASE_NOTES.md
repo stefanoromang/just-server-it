@@ -1,4 +1,16 @@
-# Just Server It — Aurora 0.3.0 · 27 November 2026
+# Just Server It — Aurora 0.3.1 · review safety fixes
+
+- Prevent stale file rows from targeting a newly selected folder while listing is in flight. File actions and drags retain their source listing location.
+- Bind external drops to the original destination before asynchronous preparation. Transfer review names the connection and root/path rather than showing an ambiguous `/` alone.
+- Display HTML-like folder names as text throughout the path/review interface.
+- Keep both comparison/differences panes synchronized after either listing succeeds or fails, with invisible selections removed.
+- Add eight adversarial UI regressions and run all four browser suites in GitHub CI alongside existing backend and macOS packaging jobs. New `npm run test:ui` owns its preview-server lifecycle.
+
+See [0.3.1 verification](VERIFICATION-0.3.1.md) for precise test coverage and limits. Existing installed-app data identity and encryption are unchanged; no security prompt bypass was introduced.
+
+---
+
+# Previous: Just Server It — Aurora 0.3.0 · 27 November 2026
 
 The supplied server/cloud JPEG is now the actual brand asset: cropped/masked PNG logo, 1024px artwork and native `.icns`. No substitute image was generated. The original is retained in `assets/brand/original.jpeg`.
 

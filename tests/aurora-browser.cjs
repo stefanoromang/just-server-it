@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({ channel: 'chrome', headless: false });
+  const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome', headless: process.env.CI === 'true' });
   try {
     const context = await browser.newContext({ viewport: { width: 1480, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await context.newPage(), errors = [];
